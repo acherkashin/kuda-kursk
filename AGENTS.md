@@ -83,5 +83,5 @@
 - Яндекс.Метрика подключается только после явного согласия пользователя.
 
 <!-- SPECKIT START -->
-Текущий план функции: specs/001-kursk-places-map/plan.md
+Текущий план функции: specs/002-events-map/plan.md
 <!-- SPECKIT END -->
