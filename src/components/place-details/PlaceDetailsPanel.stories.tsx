@@ -307,6 +307,7 @@ const meta = {
     onClose: () => undefined,
     onRouteOpen: () => undefined,
     onExternalLinkOpen: () => undefined,
+    onBookingOpen: () => undefined,
     onOpenMap: () => undefined
   }
 } satisfies Meta<typeof PlaceDetailsPanel>;
@@ -377,5 +378,71 @@ export const SubmapPortal: Story = {
 export const PlaceWithSubmapLink: Story = {
   args: {
     place: placeWithMapLink
+  }
+};
+
+export const MultiDayEvent: Story = {
+  args: {
+    place: {
+      ...placeWithLandscapePhoto,
+      properties: {
+        ...placeWithLandscapePhoto.properties,
+        event: {
+          dates: [{ date: "2026-12-19", time: "09:00" }, { date: "2026-12-20" }],
+          price: "1 800 ₽ заранее, 2 000 ₽ в день соревнований",
+          booking: { label: "Заполнить заявку", url: "https://example.com/registration" }
+        },
+        balloonContent: {
+          ...placeWithLandscapePhoto.properties.balloonContent,
+          name: "Открытый зимний турнир",
+          description: "Два дня соревнований. Условия участия есть в анонсе организатора."
+        },
+        links: [{ kind: "details", label: "Открыть анонс", url: "https://example.com/announcement" }]
+      }
+    }
+  }
+};
+
+export const EventWithoutPrice: Story = {
+  args: {
+    place: {
+      ...placeWithLandscapePhoto,
+      properties: {
+        ...placeWithLandscapePhoto.properties,
+        event: {
+          dates: [{ date: "2026-12-19", time: "15:00" }],
+          price: null,
+          booking: { label: "Записаться на встречу", url: "https://example.com/booking" }
+        },
+        balloonContent: {
+          ...placeWithLandscapePhoto.properties.balloonContent,
+          name: "Встреча разговорного клуба",
+          description: "Встреча для тех, кто хочет попрактиковаться в разговорном языке."
+        },
+        links: [{ kind: "details", label: "Открыть анонс", url: "https://example.com/announcement" }]
+      }
+    }
+  }
+};
+
+export const EventWithoutParticipationDetails: Story = {
+  args: {
+    place: {
+      ...placeWithLandscapePhoto,
+      properties: {
+        ...placeWithLandscapePhoto.properties,
+        event: {
+          dates: [{ date: "2026-12-19", endDate: "2027-01-10" }],
+          price: null,
+          booking: null
+        },
+        balloonContent: {
+          ...placeWithLandscapePhoto.properties.balloonContent,
+          name: "Выставка «Город в деталях»",
+          description: "На выставке собрали фотографии знакомых улиц и домов Курска."
+        },
+        links: [{ kind: "details", label: "Открыть анонс", url: "https://example.com/announcement" }]
+      }
+    }
   }
 };

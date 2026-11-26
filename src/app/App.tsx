@@ -15,7 +15,8 @@ import { ANALYTICS_CONSENT_UI_ENABLED, isAnalyticsSessionOptOutActive } from "..
 import { loadPlaces } from "../data/loadPlaces";
 import type { AnalyticsConsent as AnalyticsConsentRecord } from "../domain/analyticsEvents";
 import type { PwaInstallAnalyticsSource } from "../domain/analyticsEvents";
-import { findMapBySlug } from "../domain/mapCatalog";
+import { isEventCategorySlug } from "../domain/events";
+import { EVENTS_MAP_SLUG, findMapBySlug, getMapPageTitle } from "../domain/mapCatalog";
 import { formatMapZoom, MAP_ZOOM_SEARCH_PARAM, parseMapZoom } from "../domain/mapUrlState";
 import {
   filterPlacesByCategory,
@@ -31,22 +32,25 @@ import { loadYandexMetrika } from "../services/analytics/yandexMetrika";
 import { registerServiceWorker } from "../services/pwa/registerServiceWorker";
 import { usePwaInstallPrompt } from "../services/pwa/usePwaInstallPrompt";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useUpcomingEvents } from "./useUpcomingEvents";
 
 const KurskMap = lazy(async () => ({ default: (await import("../components/map/KurskMap")).KurskMap }));
 const PlaceDetailsPanel = lazy(async () => ({ default: (await import("../components/place-details/PlaceDetailsPanel")).PlaceDetailsPanel }));
+const EMPTY_PLACES: PlaceFeature[] = [];
+
+type MapLoad = { slug: string; places: PlaceFeature[] } | { slug: string; error: true };
 
 export function App() {
-  const [places, setPlaces] = useState<PlaceFeature[]>([]);
-  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [mapLoad, setMapLoad] = useState<MapLoad | null>(null);
   const [activePlace, setActivePlace] = useState<PlaceFeature | null>(null);
   const [fitBoundsRequest, setFitBoundsRequest] = useState<MapFitBoundsRequest | null>(null);
   const [query, setQuery] = useState("");
   const fitBoundsRequestIdRef = useRef(0);
   const handledAutomaticFitKeyRef = useRef<string | null>(null);
+  const trackedEventsLoad = useRef<MapLoad | null>(null);
   const [analyticsConsent, setAnalyticsConsent] = useState<AnalyticsConsentRecord | null>(() => readStoredAnalyticsConsent());
   const analyticsEnabled =
-    !isAnalyticsSessionOptOutActive() &&
-    (ANALYTICS_CONSENT_UI_ENABLED ? analyticsConsent?.status === "accepted" : true);
+    !isAnalyticsSessionOptOutActive() && analyticsConsent?.status === "accepted";
   const analytics = useMemo(
     () => createAnalyticsAdapter(import.meta.env.VITE_YANDEX_METRIKA_ID, analyticsEnabled),
     [analyticsEnabled]
@@ -65,7 +69,11 @@ export function App() {
   const searchParamsRef = useRef(new URLSearchParams(location.search));
   const isAboutOpen = searchParams.has("about");
   const currentMap = useMemo(() => findMapBySlug(slug), [slug]);
-  const basePlaces = places;
+  const isEventsMap = currentMap?.slug === EVENTS_MAP_SLUG;
+  const currentLoad = mapLoad && mapLoad.slug === currentMap?.slug ? mapLoad : null;
+  const loadState = currentLoad ? "error" in currentLoad ? "error" : "ready" : "loading";
+  const places = currentLoad && "places" in currentLoad ? currentLoad.places : EMPTY_PLACES;
+  const basePlaces = useUpcomingEvents(places, isEventsMap);
   const availableCategories = useMemo(() => getAvailablePlaceCategories(basePlaces), [basePlaces]);
   const parsedCategory = parsePlaceCategory(searchParams.get(PLACE_CATEGORY_SEARCH_PARAM));
   const activeCategory =
@@ -98,6 +106,12 @@ export function App() {
     searchParamsRef.current = new URLSearchParams(location.search);
   }, [location.search]);
 
+  useEffect(() => {
+    if (currentMap) {
+      document.title = getMapPageTitle(currentMap);
+    }
+  }, [currentMap]);
+
   const updateSearchParams = useCallback(
     (update: (nextSearchParams: URLSearchParams) => void, options?: { replace?: boolean }) => {
       const nextSearchParams = new URLSearchParams(searchParamsRef.current);
@@ -119,30 +133,21 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-
     if (!currentMap) {
-      setPlaces([]);
-      setActivePlace(null);
-      setLoadState("ready");
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
 
-    setLoadState("loading");
-    setPlaces([]);
-    setActivePlace(null);
+    let cancelled = false;
+    setMapLoad(null);
     void loadPlaces(currentMap.dataPath)
       .then((loadedPlaces) => {
         if (!cancelled) {
-          setPlaces(loadedPlaces);
-          setLoadState("ready");
+          setMapLoad({ slug: currentMap.slug, places: loadedPlaces });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setLoadState("error");
+          setMapLoad({ slug: currentMap.slug, error: true });
         }
       });
 
@@ -153,15 +158,17 @@ export function App() {
 
   useEffect(() => {
     setActivePlace(null);
+    setFitBoundsRequest(null);
+    handledAutomaticFitKeyRef.current = null;
     resetSearch();
   }, [currentMap?.slug, resetSearch]);
 
   useEffect(() => {
-    if (loadState !== "ready" || !currentMap || !activeCategory) {
+    if (loadState !== "ready" || !currentMap || (!activeCategory && !isEventsMap)) {
       return;
     }
 
-    const automaticFitKey = `${currentMap.slug}:${activeCategory}`;
+    const automaticFitKey = `${currentMap.slug}:${activeCategory ?? ""}`;
 
     if (handledAutomaticFitKeyRef.current === automaticFitKey) {
       return;
@@ -172,7 +179,7 @@ export function App() {
     if (mapZoom === undefined && !selectedPlaceId) {
       requestPlacesFit(categoryPlaces);
     }
-  }, [activeCategory, categoryPlaces, currentMap, loadState, mapZoom, requestPlacesFit, selectedPlaceId]);
+  }, [activeCategory, categoryPlaces, currentMap, isEventsMap, loadState, mapZoom, requestPlacesFit, selectedPlaceId]);
 
   useEffect(() => {
     if (loadState !== "ready" || !currentMap) {
@@ -225,13 +232,20 @@ export function App() {
   }, [analytics, location.pathname, slug]);
 
   useEffect(() => {
-    if (loadState === "ready" && currentMap && currentMap.slug !== "main") {
+    if (loadState === "ready" && currentMap && currentMap.slug !== "main" && !isEventsMap) {
       analytics.track({
         name: "community_map_opened",
         params: { slug: currentMap.slug, placeCount: places.length, linkOnlyCount: 0 }
       });
     }
-  }, [analytics, currentMap, loadState, places.length]);
+  }, [analytics, currentMap, isEventsMap, loadState, places.length]);
+
+  useEffect(() => {
+    if (isEventsMap && loadState === "ready" && analyticsEnabled && trackedEventsLoad.current !== currentLoad) {
+      trackedEventsLoad.current = currentLoad;
+      analytics.track({ name: "events_map_opened", params: { eventCount: basePlaces.length } });
+    }
+  }, [analytics, analyticsEnabled, basePlaces.length, currentLoad, isEventsMap, loadState]);
 
   const handleConsentChange = useCallback(
     (consent: AnalyticsConsentRecord) => {
@@ -248,7 +262,11 @@ export function App() {
         nextSearchParams.set("place", getPlaceId(place));
       });
       setActivePlace(place);
-      analytics.track({ name: "marker_selected", params: { placeId: place.id, source } });
+      if (place.properties.event) {
+        analytics.track({ name: "event_selected", params: { eventId: getPlaceId(place), source } });
+      } else {
+        analytics.track({ name: "marker_selected", params: { placeId: place.id, source } });
+      }
     },
     [analytics, updateSearchParams]
   );
@@ -298,6 +316,9 @@ export function App() {
       }
 
       const nextCategory = activeCategory === selectedCategory ? null : selectedCategory;
+      if (isEventsMap && isEventCategorySlug(selectedCategory)) {
+        analytics.track({ name: "events_category_selected", params: { category: nextCategory ? selectedCategory : "all" } });
+      }
 
       if (nextCategory) {
         handledAutomaticFitKeyRef.current = currentMap ? `${currentMap.slug}:${nextCategory}` : null;
@@ -320,7 +341,7 @@ export function App() {
         }
       });
     },
-    [activeCategory, activePlace, basePlaces, currentMap, requestPlacesFit, updateSearchParams]
+    [activeCategory, activePlace, analytics, basePlaces, currentMap, isEventsMap, requestPlacesFit, updateSearchParams]
   );
 
   const handleAboutOpen = useCallback(() => {
@@ -347,6 +368,10 @@ export function App() {
 
   const handleBackToMain = useCallback(() => {
     navigate("/maps/main");
+  }, [navigate]);
+
+  const handleEventsOpen = useCallback(() => {
+    navigate(`/maps/${EVENTS_MAP_SLUG}`);
   }, [navigate]);
 
   const handleQueryChange = useCallback(
@@ -410,15 +435,18 @@ export function App() {
           className="absolute right-[max(16px,env(safe-area-inset-right))] bottom-[max(16px,env(safe-area-inset-bottom))] z-2 max-w-[min(320px,calc(100vw-32px))] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-muted)] shadow-[var(--shadow-panel)]"
           role="alert"
         >
-          Не удалось загрузить места
+          {isEventsMap ? "Не удалось загрузить мероприятия" : "Не удалось загрузить места"}
         </div>
       ) : null}
       {currentMap ? (
         <Suspense fallback={<MapFallback state="loading" />}>
           <KurskMap
+            key={isEventsMap ? EVENTS_MAP_SLUG : "places"}
             activePlace={activePlace}
             fitBoundsRequest={fitBoundsRequest}
+            isEventsMap={isEventsMap}
             places={visiblePlaces}
+            reserveNoticeSpace={isEventsMap && hasFloatingNotice}
             zoom={mapZoom}
             onFitPlaces={handleFitPlaces}
             onZoomChange={handleMapZoomChange}
@@ -435,11 +463,13 @@ export function App() {
             subtitle={currentMap.description}
             logo={currentMap.logo}
             isAboutOpen={isAboutOpen}
+            isEventsMap={isEventsMap}
             query={query}
             onAboutOpen={handleAboutOpen}
             onQueryChange={handleQueryChange}
             onQueryReset={() => handleQueryChange("")}
             onBackToMain={currentMap.slug !== "main" ? handleBackToMain : undefined}
+            onEventsOpen={currentMap.slug === "main" ? handleEventsOpen : undefined}
             onCategorySelect={handleCategorySelect}
           />
           {loadState === "ready" ? (
@@ -448,6 +478,7 @@ export function App() {
                 count={visiblePlaces.length}
                 total={basePlaces.length}
                 isFiltered={isFiltered}
+                isEventsMap={isEventsMap}
               />
             </div>
           ) : null}
@@ -470,8 +501,16 @@ export function App() {
               analytics.track({ name: "route_opened", params: { placeId: activePlace.id, provider } });
             }}
             onExternalLinkOpen={(kind) => {
-              analytics.track({ name: "external_link_clicked", params: { placeId: activePlace.id, kind } });
+              if (activePlace.properties.event && kind === "details") {
+                analytics.track({ name: "event_announcement_opened", params: { eventId: getPlaceId(activePlace) } });
+              } else {
+                analytics.track({ name: "external_link_clicked", params: { placeId: activePlace.id, kind } });
+              }
             }}
+            onBookingOpen={() => analytics.track({
+              name: "event_booking_opened",
+              params: { eventId: getPlaceId(activePlace) }
+            })}
             onOpenMap={handleOpenMap}
           />
         </Suspense>

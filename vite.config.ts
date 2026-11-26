@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { generateSeoArtifacts } from "./tools/generateSeoArtifacts";
+import { serveEventsMap } from "./tools/serveEventsMap";
 
 const githubPagesBase = "/";
 
@@ -48,7 +49,8 @@ export default defineConfig({
       },
       devOptions: { enabled: true }
     }),
-    generateSeoArtifacts()
+    generateSeoArtifacts(),
+    serveEventsMap()
   ],
   server: {
     host: "127.0.0.1",

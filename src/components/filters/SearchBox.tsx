@@ -6,6 +6,7 @@ type SearchBoxProps = {
   autoFocus?: boolean;
   className?: string;
   emptyActionLabel?: string;
+  isEventsMap?: boolean | undefined;
   onEscape?: () => void;
   onEmptyAction?: () => void;
   value: string;
@@ -17,6 +18,7 @@ export function SearchBox({
   autoFocus = false,
   className = "",
   emptyActionLabel = "Закрыть поиск",
+  isEventsMap = false,
   onEmptyAction,
   onEscape,
   value,
@@ -50,11 +52,11 @@ export function SearchBox({
       <input
         ref={inputRef}
         className="min-w-0 border-0 bg-transparent text-[16px] text-[var(--color-text)] outline-0 placeholder:text-[var(--color-muted)]"
-        aria-label="Поиск мест"
+        aria-label={isEventsMap ? "Поиск мероприятий" : "Поиск мест"}
         role="searchbox"
         type="text"
         value={value}
-        placeholder="Найти место, улицу или район..."
+        placeholder={isEventsMap ? "Найти мероприятие или площадку..." : "Найти место, улицу или район..."}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
       />

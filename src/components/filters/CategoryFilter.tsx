@@ -9,10 +9,11 @@ export type CategoryFilterItem = {
 type CategoryFilterProps = {
   activeCategory: string | null;
   categories: readonly CategoryFilterItem[];
+  isEventsMap?: boolean;
   onCategorySelect: (slug: string) => void;
 };
 
-export function CategoryFilter({ activeCategory, categories, onCategorySelect }: CategoryFilterProps) {
+export function CategoryFilter({ activeCategory, categories, isEventsMap = false, onCategorySelect }: CategoryFilterProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollForward, setCanScrollForward] = useState(false);
 
@@ -46,7 +47,7 @@ export function CategoryFilter({ activeCategory, categories, onCategorySelect }:
   }
 
   return (
-    <nav className="relative min-w-0 max-w-full" aria-label="Категории мест" data-testid="category-filter">
+    <nav className="relative min-w-0 max-w-full" aria-label={isEventsMap ? "Категории мероприятий" : "Категории мест"} data-testid="category-filter">
       <div
         ref={scrollRef}
         className="flex h-11 max-w-full touch-pan-x items-center gap-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

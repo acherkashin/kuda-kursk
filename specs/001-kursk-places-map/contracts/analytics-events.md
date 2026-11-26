@@ -33,6 +33,11 @@ type AnalyticsEvent =
   | { name: "route_opened"; params: { placeId: string | number; provider: "yandex" | "2gis" | "google" } }
   | { name: "external_link_clicked"; params: { placeId: string | number; kind: string } }
   | { name: "community_map_opened"; params: { slug: string; placeCount: number; linkOnlyCount: number } }
+  | { name: "events_map_opened"; params: { eventCount: number } }
+  | { name: "events_category_selected"; params: { category: "sport" | "restaurant" | "culture" | "excursion" | "all" } }
+  | { name: "event_selected"; params: { eventId: string; source: "map" } }
+  | { name: "event_announcement_opened"; params: { eventId: string } }
+  | { name: "event_booking_opened"; params: { eventId: string } }
   | { name: "submap_opened"; params: { fromPlaceId: string | number; toSlug: string } }
   | { name: "analytics_consent_changed"; params: { status: "accepted" | "rejected" } }
   | {
@@ -69,3 +74,9 @@ type AnalyticsEvent =
 Если `VITE_YANDEX_METRIKA_ID` отсутствует, adapter работает как no-op и не создаёт ошибок UI.
 
 Событие `map_fit_places_clicked` отправляется только после явного нажатия кнопки вписывания мест. Оно содержит slug текущей публичной карты, число видимых мест и булев признак активного поиска или категории; текст запроса и другие пользовательские данные не передаются.
+
+События афиши регистрируют загрузку карты, выбор фотобейджа и открытие оригинального анонса. В параметрах только число предстоящих событий, стабильный идентификатор карточки и источник выбора `map`. URL анонса не передаётся.
+
+`events_category_selected` фиксирует выбор фильтра афиши по его slug. При сбросе выбранного фильтра передаётся `all`.
+
+`event_booking_opened` фиксирует переход к записи после согласия на аналитику. В Метрику передаётся идентификатор события. Ссылки записи исключены из автоматического отслеживания переходов.

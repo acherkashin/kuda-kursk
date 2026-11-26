@@ -1,3 +1,4 @@
+import type { EventDetails } from "./events";
 import type { PlaceCategorySlug } from "./placeCategories";
 
 export type Coordinates = [longitude: number, latitude: number];
@@ -52,6 +53,7 @@ export type PlaceFeature = {
     balloonContent: BalloonContent;
     links?: ExternalLink[];
     categories?: PlaceCategorySlug[];
+    event?: EventDetails;
     visibility?: PlaceVisibility;
     /** Место является входом в под-карту с указанным slug. */
     mapLink?: PlaceMapLink;

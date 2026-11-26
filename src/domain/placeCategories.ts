@@ -1,3 +1,4 @@
+import { eventCategories } from "./events";
 import type { PlaceFeature } from "./places";
 
 export const PLACE_CATEGORY_SEARCH_PARAM = "category";
@@ -6,7 +7,8 @@ export const placeCategories = [
   {
     slug: "chalet",
     label: "🏡 Шале"
-  }
+  },
+  ...eventCategories
 ] as const;
 
 export type PlaceCategorySlug = (typeof placeCategories)[number]["slug"];

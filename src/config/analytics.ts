@@ -1,6 +1,6 @@
 const envAnalyticsConsentUiEnabled = import.meta.env.VITE_ANALYTICS_CONSENT_UI_ENABLED;
 
-export const DEFAULT_ANALYTICS_CONSENT_UI_ENABLED = false;
+export const DEFAULT_ANALYTICS_CONSENT_UI_ENABLED = true;
 export const ANALYTICS_OPTOUT_SEARCH_PARAM = "analytics";
 export const ANALYTICS_OPTOUT_SEARCH_VALUE = "off";
 

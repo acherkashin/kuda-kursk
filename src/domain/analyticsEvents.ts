@@ -1,3 +1,5 @@
+import type { EventCategorySlug } from "./events";
+
 export type AnalyticsConsentStatus = "accepted" | "rejected";
 export type PwaInstallAnalyticsPlatform = "android" | "ios" | "other";
 export type PwaInstallAnalyticsSource = "floating_notice" | "about_dialog";
@@ -16,6 +18,11 @@ export type AnalyticsEvent =
   | { name: "route_opened"; params: { placeId: string | number; provider: "yandex" | "2gis" | "google" } }
   | { name: "external_link_clicked"; params: { placeId: string | number; kind: string } }
   | { name: "community_map_opened"; params: { slug: string; placeCount: number; linkOnlyCount: number } }
+  | { name: "events_map_opened"; params: { eventCount: number } }
+  | { name: "events_category_selected"; params: { category: EventCategorySlug | "all" } }
+  | { name: "event_selected"; params: { eventId: string; source: "map" } }
+  | { name: "event_announcement_opened"; params: { eventId: string } }
+  | { name: "event_booking_opened"; params: { eventId: string } }
   | { name: "submap_opened"; params: { fromPlaceId: string | number; toSlug: string } }
   | { name: "analytics_consent_changed"; params: { status: AnalyticsConsentStatus } }
   | { name: "pwa_install_prompt_clicked"; params: { platform: PwaInstallAnalyticsPlatform; source: PwaInstallAnalyticsSource } }

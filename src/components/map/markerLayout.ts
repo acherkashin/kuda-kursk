@@ -22,6 +22,7 @@ export type MarkerLayoutOptions = {
   markerGap?: number;
   markerSize?: number;
   maxOffset?: number;
+  maxOverlapRatio?: number;
   previousLayout?: Map<string, MarkerLayout>;
 };
 
@@ -41,7 +42,7 @@ const DEFAULT_LABEL_EM_SIZE = 12;
 const DEFAULT_MARKER_GAP = 2;
 const DEFAULT_MARKER_SIZE = 60;
 const DEFAULT_MAX_OFFSET = 204;
-const MAX_OVERLAP_RATIO = 0.5;
+const DEFAULT_MAX_OVERLAP_RATIO = 0.5;
 
 export function createMarkerLayout(
   markers: MarkerLayoutPoint[],
@@ -54,13 +55,17 @@ export function createMarkerLayout(
   const markerGap = options.markerGap ?? DEFAULT_MARKER_GAP;
   const markerSize = options.markerSize ?? DEFAULT_MARKER_SIZE;
   const maxOffset = options.maxOffset ?? DEFAULT_MAX_OFFSET;
+  const maxOverlapArea = markerSize * markerSize * (options.maxOverlapRatio ?? DEFAULT_MAX_OVERLAP_RATIO);
   const previousLayout = options.previousLayout ?? new Map<string, MarkerLayout>();
 
   const nodes = markers.map((marker) => createMarkerNode(marker, previousLayout, maxOffset));
+  if (maxOverlapArea === 0) {
+    spreadCoincidentMarkers(nodes, markerSize, maxOffset, previousLayout);
+  }
 
   for (let index = 0; index < iterations; index += 1) {
     pullNodesTowardAnchors(nodes, anchorStrength, maxOffset);
-    relaxMarkerCollisions(nodes, markerSize, markerGap, maxOffset);
+    relaxMarkerCollisions(nodes, markerSize, markerGap, maxOffset, maxOverlapArea);
   }
 
   const sortedForZOrder = [...nodes].sort(compareMarkerZOrder);
@@ -78,6 +83,38 @@ export function createMarkerLayout(
   });
 
   return layout;
+}
+
+function spreadCoincidentMarkers(
+  nodes: MarkerNode[],
+  markerSize: number,
+  maxOffset: number,
+  previousLayout: Map<string, MarkerLayout>
+) {
+  const groups = new Map<string, MarkerNode[]>();
+  for (const node of nodes) {
+    const key = `${node.anchorX}:${node.anchorY}`;
+    const group = groups.get(key) ?? [];
+    group.push(node);
+    groups.set(key, group);
+  }
+
+  for (const group of groups.values()) {
+    if (group.length < 3) {
+      continue;
+    }
+
+    const radius = Math.min(maxOffset, markerSize / (2 * Math.sin(Math.PI / group.length)));
+    group.forEach((node, index) => {
+      if (previousLayout.has(String(node.id))) {
+        return;
+      }
+
+      const angle = -Math.PI / 2 + 2 * Math.PI * index / group.length;
+      node.x += Math.cos(angle) * radius;
+      node.y += Math.sin(angle) * radius;
+    });
+  }
 }
 
 export function updateMarkerLayoutSortKeys(
@@ -154,7 +191,7 @@ function pullNodesTowardAnchors(nodes: MarkerNode[], anchorStrength: number, max
   });
 }
 
-function relaxMarkerCollisions(nodes: MarkerNode[], markerSize: number, markerGap: number, maxOffset: number) {
+function relaxMarkerCollisions(nodes: MarkerNode[], markerSize: number, markerGap: number, maxOffset: number, maxOverlapArea: number) {
   const grid = createSpatialHash(nodes, markerSize + markerGap);
 
   nodes.forEach((node) => {
@@ -163,14 +200,13 @@ function relaxMarkerCollisions(nodes: MarkerNode[], markerSize: number, markerGa
         return;
       }
 
-      relaxMarkerPair(node, otherNode, markerSize, markerGap, maxOffset);
+      relaxMarkerPair(node, otherNode, markerSize, markerGap, maxOffset, maxOverlapArea);
     });
   });
 }
 
-function relaxMarkerPair(first: MarkerNode, second: MarkerNode, markerSize: number, markerGap: number, maxOffset: number) {
+function relaxMarkerPair(first: MarkerNode, second: MarkerNode, markerSize: number, markerGap: number, maxOffset: number, maxOverlapArea: number) {
   const overlap = getMarkerOverlap(first, second, markerSize);
-  const maxOverlapArea = markerSize * markerSize * MAX_OVERLAP_RATIO;
 
   if (!overlap || overlap.area <= maxOverlapArea) {
     return;

@@ -215,7 +215,21 @@ function readDimensions(imagePath) {
 async function renderOrientedPreview(sourcePath, workingDirectory) {
   const sourceDimensions = readDimensions(sourcePath);
   const previewSize = Math.min(COVER_MAX_EDGE, Math.max(sourceDimensions.width, sourceDimensions.height));
-  run("qlmanage", ["-t", "-s", String(previewSize), "-o", workingDirectory, sourcePath]);
+  try {
+    run("qlmanage", ["-t", "-s", String(previewSize), "-o", workingDirectory, sourcePath]);
+  } catch (error) {
+    if (!error.message.includes("sandbox initialization failed")) {
+      throw error;
+    }
+
+    const previewPath = join(workingDirectory, "preview.png");
+    run("ffmpeg", [
+      "-v", "error", "-i", sourcePath,
+      "-vf", `scale=${previewSize}:${previewSize}:force_original_aspect_ratio=decrease`,
+      "-frames:v", "1", previewPath
+    ]);
+    return previewPath;
+  }
   const entries = await readdir(workingDirectory);
   const previewName = entries.find((entry) => entry.endsWith(".png"));
 

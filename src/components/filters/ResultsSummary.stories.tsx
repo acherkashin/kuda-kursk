@@ -19,6 +19,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const NoUpcomingEvents: Story = {
+  args: { count: 0, total: 0, isFiltered: false, isEventsMap: true }
+};
+
 export const AllPlacesOnMap: Story = {
   args: {
     count: 128,

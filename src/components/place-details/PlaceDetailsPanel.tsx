@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import "../../styles/place-editorial-font.css";
-import { CheckIcon, CopyIcon, MapIcon, MessageCircleWarningIcon, XIcon } from "lucide-react";
+import { CalendarDaysIcon, CheckIcon, CopyIcon, MapIcon, MessageCircleWarningIcon, XIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { formatEventDate } from "../../domain/events";
 import { buildFeedbackUrl } from "../../domain/feedbackLinks";
 import { buildPlaceDetails } from "../../domain/placeDetails";
 import type { PlaceFeature } from "../../domain/places";
 import { buildRouteLinks, type RouteLink } from "../../domain/routeLinks";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { EventParticipationDetails } from "./EventParticipationDetails";
 import { ExternalLinks, hasRenderableExternalLinks } from "./ExternalLinks";
 import { PlacePhotoGallery } from "./PlacePhotoGallery";
 import { PlaceTip } from "./PlaceTip";
@@ -18,6 +20,7 @@ type PlaceDetailsPanelProps = {
   onClose: () => void;
   onRouteOpen: (provider: RouteLink["provider"]) => void;
   onExternalLinkOpen: (kind: string) => void;
+  onBookingOpen?: (() => void) | undefined;
   onOpenMap: (slug: string) => void;
 };
 
@@ -57,7 +60,7 @@ function PlaceFeedbackLink({ placeId, placeName }: { placeId: string | number; p
   );
 }
 
-export function PlaceDetailsPanel({ place, onClose, onRouteOpen, onExternalLinkOpen, onOpenMap }: PlaceDetailsPanelProps) {
+export function PlaceDetailsPanel({ place, onClose, onRouteOpen, onExternalLinkOpen, onBookingOpen, onOpenMap }: PlaceDetailsPanelProps) {
   const reduceMotion = useReducedMotion();
   const layout = usePanelLayout();
   const [coordinatesCopyStatus, setCoordinatesCopyStatus] = useState<CoordinatesCopyStatus>("idle");
@@ -183,6 +186,28 @@ export function PlaceDetailsPanel({ place, onClose, onRouteOpen, onExternalLinkO
       )}
 
       <div className="grid gap-4 p-5 max-[700px]:px-5 max-[700px]:pb-[calc(24px+env(safe-area-inset-bottom))]">
+        {place.properties.event ? (
+          <ul aria-label="Даты мероприятия по Москве" className="m-0 grid list-none gap-1.5 p-0 text-sm font-semibold text-[var(--color-text)]">
+            {place.properties.event.dates.map(({ date, time, endDate }) => (
+              <li className="flex items-center gap-2" key={`${date}-${time ?? endDate ?? ""}`}>
+                <CalendarDaysIcon aria-hidden="true" className="shrink-0 text-[var(--color-accent-strong)]" size={17} />
+                <span>
+                  <time dateTime={time ? `${date}T${time}:00+03:00` : date}>
+                    {formatEventDate(date)}{time ? ` · ${time}` : ""}
+                  </time>
+                  {endDate ? <> – <time dateTime={endDate}>{formatEventDate(endDate)}</time></> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {place.properties.event ? (
+          <EventParticipationDetails
+            price={place.properties.event.price}
+            booking={place.properties.event.booking}
+            onBookingOpen={onBookingOpen}
+          />
+        ) : null}
         <div className="grid gap-3 text-[14px] leading-[1.55] text-[var(--color-text-secondary)]">
           {descriptionParagraphs.map((paragraph, index) => (
             <p className="m-0" key={`${viewModel.id}-description-${index}`}>

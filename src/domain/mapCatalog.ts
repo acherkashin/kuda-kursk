@@ -1,3 +1,6 @@
+export const EVENTS_MAP_SLUG = "events";
+export const EVENTS_MAP_DATA_PATH = "/data/events-map.json";
+
 export type PublicMapConfig = {
   slug: string;
   title: string;
@@ -6,6 +9,7 @@ export type PublicMapConfig = {
   dataPath: string;
 };
 
+// Карты, исходные геоданные которых хранятся в public/data.
 export const mapCatalog = [
   {
     slug: "main",
@@ -37,6 +41,24 @@ export const mapCatalog = [
   }
 ] as const satisfies readonly PublicMapConfig[];
 
+const eventsMap = {
+  slug: EVENTS_MAP_SLUG,
+  title: "Мероприятия",
+  description: "Афиша Курской области",
+  logo: "/brand/kuda-v-kurske-logo-128.webp",
+  dataPath: EVENTS_MAP_DATA_PATH
+} as const satisfies PublicMapConfig;
+
+export const publicMaps = [...mapCatalog, eventsMap];
+
+export function getMapPageTitle(map: PublicMapConfig): string {
+  if (map.slug === EVENTS_MAP_SLUG) {
+    return "Мероприятия Курской области — Куда в Курске";
+  }
+
+  return map.slug === "main" ? "Куда в Курске — карта интересных мест" : `${map.title} — карта мест в Курске`;
+}
+
 export function findMapBySlug(slug: string | undefined): PublicMapConfig | undefined {
   const normalizedSlug = slug?.trim();
 
@@ -44,5 +66,5 @@ export function findMapBySlug(slug: string | undefined): PublicMapConfig | undef
     return undefined;
   }
 
-  return mapCatalog.find((map) => map.slug === normalizedSlug);
+  return publicMaps.find((map) => map.slug === normalizedSlug);
 }

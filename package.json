@@ -1,6 +1,6 @@
 {
   "name": "kursk-map-new",
-  "version": "0.3.6",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.6.2",
@@ -11,6 +11,8 @@
     "build-storybook": "storybook build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc -b --pretty false",
+    "events:check": "node tools/updateEvents.ts check",
+    "events:prune": "node tools/updateEvents.ts prune",
     "test:unit": "vitest run",
     "test:e2e": "playwright test"
   },

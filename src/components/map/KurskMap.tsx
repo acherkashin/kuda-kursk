@@ -30,6 +30,8 @@ const MAP_VIEWPORT_SYNC_EVENT_DATA = { source: "app-viewport-sync" } as const;
 type KurskMapProps = {
   activePlace: PlaceFeature | null;
   fitBoundsRequest: MapFitBoundsRequest | null;
+  isEventsMap?: boolean;
+  reserveNoticeSpace?: boolean;
   places: PlaceFeature[];
   onFitPlaces?: (placeCount: number) => void;
   onPlaceSelect?: (place: PlaceFeature, source: "map") => void;
@@ -53,7 +55,8 @@ type HoverAnimation = {
 function fitPlacesInViewport(
   targetMap: maplibregl.Map,
   places: PlaceFeature[],
-  activePlace: PlaceFeature | null
+  activePlace: PlaceFeature | null,
+  reserveNoticeSpace: boolean
 ) {
   const bounds = calculatePlaceBounds(places);
 
@@ -63,9 +66,43 @@ function fitPlacesInViewport(
 
   const isMobile = window.matchMedia("(max-width: 700px)").matches;
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const padding = isMobile
-    ? { top: 116, right: 24, bottom: 96, left: 24 }
+  const mapHeight = targetMap.getContainer().clientHeight;
+  const mobileBottom = reserveNoticeSpace
+    ? Math.min(256, Math.floor(mapHeight * 0.42))
+    : 96;
+  const basePadding = isMobile
+    ? { top: 116, right: 24, bottom: mobileBottom, left: 24 }
     : { top: 124, right: activePlace ? 466 : 56, bottom: 72, left: 56 };
+  const eventCountsByLocation = new Map<string, number>();
+  let largestEventGroup = 0;
+  let busiestLongitude = bounds[0][0];
+  for (const { geometry, properties } of places) {
+    if (!properties.event) {
+      continue;
+    }
+
+    const key = geometry.coordinates.join(",");
+    const count = (eventCountsByLocation.get(key) ?? 0) + 1;
+    eventCountsByLocation.set(key, count);
+    if (count > largestEventGroup) {
+      largestEventGroup = count;
+      busiestLongitude = geometry.coordinates[0];
+    }
+  }
+
+  const hasSharedEventLocation = largestEventGroup >= 3;
+  const availableHeight = mapHeight - basePadding.top - basePadding.bottom;
+  const markerPadding = hasSharedEventLocation ? Math.max(0, Math.min(78, (availableHeight - 96) / 2)) : 0;
+  const [west, east] = [bounds[0][0], bounds[1][0]];
+  const horizontalBias = isMobile && east > west ? (2 * (busiestLongitude - west) / (east - west) - 1) : 0;
+  const horizontalMarkerPadding = horizontalBias * markerPadding;
+  const padding = {
+    ...basePadding,
+    top: basePadding.top + markerPadding + (isMobile ? Math.min(32, markerPadding) : 0),
+    bottom: basePadding.bottom + markerPadding,
+    left: basePadding.left + Math.max(0, -horizontalMarkerPadding),
+    right: basePadding.right + Math.max(0, horizontalMarkerPadding)
+  };
 
   targetMap.fitBounds(bounds, {
     duration: prefersReducedMotion ? 0 : 420,
@@ -152,7 +189,17 @@ function addMapViewportSizeSynchronizer(targetMap: maplibregl.Map, container: HT
   };
 }
 
-export function KurskMap({ activePlace, fitBoundsRequest, places, onFitPlaces, onPlaceSelect, onZoomChange, zoom }: KurskMapProps) {
+export function KurskMap({
+  activePlace,
+  fitBoundsRequest,
+  isEventsMap = false,
+  reserveNoticeSpace = false,
+  places,
+  onFitPlaces,
+  onPlaceSelect,
+  onZoomChange,
+  zoom
+}: KurskMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const hoverAnimationsRef = useRef<Map<FeatureId, HoverAnimation>>(new Map());
@@ -256,6 +303,7 @@ export function KurskMap({ activePlace, fitBoundsRequest, places, onFitPlaces, o
       createMapMarkerPoints(targetMap, nextPlaces),
       {
         maxOffset: isMobile ? 136 : 204,
+        ...(isEventsMap ? { anchorStrength: 0.04, iterations: 40, maxOverlapRatio: 0 } : {}),
         previousLayout: markerLayoutByIdRef.current
       }
     );
@@ -425,13 +473,13 @@ export function KurskMap({ activePlace, fitBoundsRequest, places, onFitPlaces, o
     }
 
     handledFitBoundsRequestIdRef.current = fitBoundsRequest.id;
-    fitPlacesInViewport(map, fitBoundsRequest.places, activePlace);
-  }, [activePlace, fitBoundsRequest, mapState]);
+    fitPlacesInViewport(map, fitBoundsRequest.places, activePlace, reserveNoticeSpace);
+  }, [activePlace, fitBoundsRequest, mapState, reserveNoticeSpace]);
 
   const handleFitPlaces = () => {
     const map = mapRef.current;
 
-    if (!map || mapState !== "ready" || !fitPlacesInViewport(map, places, activePlace)) {
+    if (!map || mapState !== "ready" || !fitPlacesInViewport(map, places, activePlace, reserveNoticeSpace)) {
       return;
     }
 
@@ -616,12 +664,13 @@ export function KurskMap({ activePlace, fitBoundsRequest, places, onFitPlaces, o
     };
   }, [mapState, onPlaceSelect]);
 
+  const fitMapLabel = isEventsMap ? "Показать все мероприятия на карте" : "Показать все места на карте";
   return (
     <section
       className="fixed inset-0 bg-[var(--color-page)]"
       data-testid="map-shell"
       data-place-count={places.length}
-      aria-label="Карта мест Курска"
+      aria-label={isEventsMap ? "Карта мероприятий Курской области" : "Карта мест Курска"}
     >
       <div className="!absolute !inset-0 !h-full !w-full" ref={containerRef} />
       <div className="map-fit-ui fixed z-3">
@@ -629,15 +678,15 @@ export function KurskMap({ activePlace, fitBoundsRequest, places, onFitPlaces, o
           className="bg-[var(--color-surface)] shadow-[var(--shadow-rest)]"
           disabled={mapState !== "ready" || places.length === 0}
           size="lg"
-          title="Показать все места на карте"
+          title={fitMapLabel}
           type="button"
-          aria-label="Показать все места на карте"
+          aria-label={fitMapLabel}
           onClick={handleFitPlaces}
         >
           <ShrinkIcon aria-hidden="true" size={20} />
         </IconButton>
       </div>
-      <div aria-label="Места на карте">
+      <div aria-label={isEventsMap ? "Мероприятия на карте" : "Места на карте"}>
         {places.map((place) => (
           <button
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-20 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:tracking-[-0.01em]"

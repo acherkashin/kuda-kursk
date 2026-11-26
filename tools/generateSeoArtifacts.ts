@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
-import { mapCatalog, type PublicMapConfig } from "../src/domain/mapCatalog";
+import { EVENTS_MAP_SLUG, getMapPageTitle, publicMaps, type PublicMapConfig } from "../src/domain/mapCatalog";
 
 const SITE_ORIGIN = "https://kudakursk.ru";
 const SEO_BLOCK_PATTERN = /<!-- SEO:START -->[\s\S]*?<!-- SEO:END -->/;
@@ -35,12 +35,15 @@ function appendSentence(text: string, sentence: string): string {
 
 function createSeoMetadata(map: PublicMapConfig): SeoMetadata {
   const isMainMap = map.slug === "main";
+  const isEventsMap = map.slug === EVENTS_MAP_SLUG;
 
   return {
-    title: isMainMap ? "Куда в Курске — карта интересных мест" : `${map.title} — карта мест в Курске`,
+    title: getMapPageTitle(map),
     description: isMainMap
       ? "Интерактивная карта интересных мест Курска для жителей и туристов: идеи для прогулок, отдыха, еды и новых впечатлений."
-      : appendSentence(map.description, `Авторская подборка мест Курска на интерактивной карте «${map.title}».`),
+      : isEventsMap
+        ? "Предстоящие мероприятия Курска и области на карте. Даты, площадки и ссылки на анонсы организаторов."
+        : appendSentence(map.description, `Авторская подборка мест Курска на интерактивной карте «${map.title}».`),
     canonicalUrl: new URL(`/maps/${map.slug}/`, SITE_ORIGIN).href,
     imageUrl: new URL(map.logo, SITE_ORIGIN).href
   };
@@ -81,7 +84,7 @@ function replaceSeoBlock(html: string, metadata: SeoMetadata): string {
 }
 
 function renderSitemap(): string {
-  const urls = mapCatalog
+  const urls = publicMaps
     .map((map) => `  <url>\n    <loc>${escapeXml(createSeoMetadata(map).canonicalUrl)}</loc>\n  </url>`)
     .join("\n");
 
@@ -106,7 +109,7 @@ export function generateSeoArtifacts(): Plugin {
       const indexPath = path.join(outputDirectory, "index.html");
       const indexHtml = await readFile(indexPath, "utf8");
 
-      for (const map of mapCatalog) {
+      for (const map of publicMaps) {
         if (!VALID_SLUG_PATTERN.test(map.slug)) {
           throw new Error(`Map slug is not safe for a static route: ${map.slug}`);
         }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { InfoIcon, SearchIcon } from "lucide-react";
+import { CalendarDaysIcon, InfoIcon, SearchIcon } from "lucide-react";
+import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { CategoryFilter, type CategoryFilterItem } from "../filters/CategoryFilter";
 import { SearchBox } from "../filters/SearchBox";
@@ -15,6 +16,8 @@ type MapTopControlsProps = {
   onQueryChange: (value: string) => void;
   onQueryReset: () => void;
   onBackToMain?: (() => void) | undefined;
+  onEventsOpen?: (() => void) | undefined;
+  isEventsMap?: boolean | undefined;
   onAboutOpen: () => void;
   isAboutOpen?: boolean;
   categories: readonly CategoryFilterItem[];
@@ -88,12 +91,13 @@ function BrandBar({
 }
 
 function SearchPanel({
+  isEventsMap,
   onClose,
   onEscape,
   onQueryChange,
   onQueryReset,
   query
-}: Pick<MapTopControlsProps, "onQueryChange" | "onQueryReset" | "query"> & {
+}: Pick<MapTopControlsProps, "isEventsMap" | "onQueryChange" | "onQueryReset" | "query"> & {
   onClose: () => void;
   onEscape: () => void;
 }) {
@@ -102,6 +106,7 @@ function SearchPanel({
       <SearchBox
         autoFocus
         className="w-full"
+        isEventsMap={isEventsMap}
         value={query}
         onChange={onQueryChange}
         onEmptyAction={onClose}
@@ -116,10 +121,12 @@ export function MapTopControls({
   activeCategory,
   categories,
   isAboutOpen = false,
+  isEventsMap = false,
   logo,
   onAboutOpen,
   onBackToMain,
   onCategorySelect,
+  onEventsOpen,
   onQueryChange,
   onQueryReset,
   query,
@@ -162,6 +169,7 @@ export function MapTopControls({
             />
           ) : (
             <SearchPanel
+              isEventsMap={isEventsMap}
               query={query}
               onClose={closeSearch}
               onEscape={handleEscape}
@@ -180,15 +188,24 @@ export function MapTopControls({
               onBack={onBackToMain}
             />
             <section className="w-[482px] max-w-[482px] min-w-0 flex-[1_1_482px]" aria-label="Поиск">
-              <SearchBox value={query} onChange={onQueryChange} onReset={onQueryReset} />
+              <SearchBox isEventsMap={isEventsMap} value={query} onChange={onQueryChange} onReset={onQueryReset} />
             </section>
           </div>
         )}
-        <CategoryFilter
-          activeCategory={activeCategory}
-          categories={categories}
-          onCategorySelect={onCategorySelect}
-        />
+        <div className={onEventsOpen ? "mt-1.5 flex items-center gap-2" : undefined}>
+          {onEventsOpen ? (
+            <Button className="shrink-0 shadow-[var(--shadow-rest)]" onClick={onEventsOpen} shape="pill" type="button">
+              <CalendarDaysIcon aria-hidden="true" size={16} />
+              Мероприятия
+            </Button>
+          ) : null}
+          <CategoryFilter
+            activeCategory={activeCategory}
+            categories={categories}
+            isEventsMap={isEventsMap}
+            onCategorySelect={onCategorySelect}
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,9 +1,11 @@
+import { validateEventDates, validateEventParticipation } from "../domain/events";
 import type { BalloonContent, Coordinates, PlaceFeature } from "../domain/places";
 import { isPlaceCategorySlug, type PlaceCategorySlug } from "../domain/placeCategories";
 
 type JsonObject = Record<string, unknown>;
 
 const KURSK_LONGITUDE_RANGE = [35, 38] as const;
+const KURSK_REGION_LONGITUDE_RANGE = [34, 39] as const;
 const KURSK_LATITUDE_RANGE = [50, 53] as const;
 
 function isObject(value: unknown): value is JsonObject {
@@ -22,7 +24,7 @@ function requireString(value: unknown, fieldName: string): string {
   return value;
 }
 
-function validateCoordinates(value: unknown): Coordinates {
+function validateCoordinates(value: unknown, isEvent: boolean): Coordinates {
   if (!Array.isArray(value) || value.length !== 2) {
     throw new Error("Place geometry.coordinates must be [longitude, latitude]");
   }
@@ -33,16 +35,17 @@ function validateCoordinates(value: unknown): Coordinates {
     throw new Error("Place geometry.coordinates must contain numbers");
   }
 
+  const longitudeRange = isEvent ? KURSK_REGION_LONGITUDE_RANGE : KURSK_LONGITUDE_RANGE;
   const looksCanonical =
-    longitude >= KURSK_LONGITUDE_RANGE[0] &&
-    longitude <= KURSK_LONGITUDE_RANGE[1] &&
+    longitude >= longitudeRange[0] &&
+    longitude <= longitudeRange[1] &&
     latitude >= KURSK_LATITUDE_RANGE[0] &&
     latitude <= KURSK_LATITUDE_RANGE[1];
   const looksSwapped =
     longitude >= KURSK_LATITUDE_RANGE[0] &&
     longitude <= KURSK_LATITUDE_RANGE[1] &&
-    latitude >= KURSK_LONGITUDE_RANGE[0] &&
-    latitude <= KURSK_LONGITUDE_RANGE[1];
+    latitude >= longitudeRange[0] &&
+    latitude <= longitudeRange[1];
 
   if (!looksCanonical || looksSwapped) {
     throw new Error("Place geometry.coordinates must be canonical [longitude, latitude] for Kursk");
@@ -108,17 +111,27 @@ export function validateGeoJsonPlace(value: unknown): PlaceFeature {
   }
 
   const categories = validateCategories(value.properties.categories);
+  const event = value.properties.event;
+  if (event !== undefined && !isObject(event)) {
+    throw new Error("Place properties.event must be an object");
+  }
+  const eventDetails = event === undefined ? undefined : {
+    dates: validateEventDates(event.dates),
+    ...validateEventParticipation(event.price ?? null, event.booking ?? null)
+  };
+
   const place: PlaceFeature = {
     type: "Feature",
     id: value.id,
     geometry: {
       type: "Point",
-      coordinates: validateCoordinates(value.geometry.coordinates)
+      coordinates: validateCoordinates(value.geometry.coordinates, event !== undefined)
     },
     properties: {
       ...value.properties,
       id: value.properties.id,
       balloonContent: validateBalloonContent(value.properties.balloonContent),
+      ...(eventDetails !== undefined ? { event: eventDetails } : {}),
       ...(categories !== undefined ? { categories } : {})
     }
   };
