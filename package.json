@@ -1,6 +1,6 @@
 {
   "name": "kursk-map-new",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.6.2",
@@ -13,7 +13,9 @@
     "typecheck": "tsc -b --pretty false",
     "events:check": "node tools/updateEvents.ts check",
     "events:prune": "node tools/updateEvents.ts prune",
+    "events:telegram": "node --env-file-if-exists=.env tools/fetchTelegramPosts.mjs",
     "test:unit": "vitest run",
+    "test:telegram": "node --test tests/unit/fetchTelegramPosts.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -41,6 +43,7 @@
     "@types/react-dom": "19.2.3",
     "jsdom": "27.2.0",
     "storybook": "10.4.2",
+    "telegram": "2.26.22",
     "typescript": "6.0.3",
     "vite": "8.0.14",
     "vitest": "4.1.7"

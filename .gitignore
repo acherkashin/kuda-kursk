@@ -21,6 +21,9 @@ output/playwright/
 playwright-report/
 test-results/
 
+# Telegram-выгрузка
+output/telegram/
+
 # Storybook
 storybook-static/
 
