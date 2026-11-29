@@ -199,7 +199,7 @@ async function selectSources(usernames) {
   const values = JSON.parse(await readFile(SOURCE_FILE, "utf8"));
   if (!Array.isArray(values)) throw new ExportError("INVALID_SOURCES_FILE");
 
-  const sources = values.filter((source) => source?.platform === "telegram");
+  const sources = values.filter((source) => source?.platform === "telegram" && source.downloadPosts !== false);
   if (usernames.length === 0) return sources;
 
   const requested = new Set(usernames.map((value) => value.replace(/^@/, "").toLowerCase()));

@@ -44,6 +44,9 @@ export async function validateEventSources(root: string): Promise<number> {
     if (!source || !eventSourcePlatforms.includes(source.platform)) {
       throw new Error(`${entry}: unknown platform`);
     }
+    if (source.downloadPosts !== undefined && typeof source.downloadPosts !== "boolean") {
+      throw new Error(`${entry}: downloadPosts must be a boolean`);
+    }
 
     const url = requireHttpsUrl(source.url, `${entry} URL`).replace(/\/$/, "");
     const categories: unknown = source.categories;
