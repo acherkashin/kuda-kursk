@@ -47,6 +47,9 @@ export async function validateEventSources(root: string): Promise<number> {
     if (source.downloadPosts !== undefined && typeof source.downloadPosts !== "boolean") {
       throw new Error(`${entry}: downloadPosts must be a boolean`);
     }
+    if (source.isEventDigest !== undefined && typeof source.isEventDigest !== "boolean") {
+      throw new Error(`${entry}: isEventDigest must be a boolean`);
+    }
 
     const url = requireHttpsUrl(source.url, `${entry} URL`).replace(/\/$/, "");
     const categories: unknown = source.categories;
@@ -127,6 +130,15 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
 
     const announcement = requireHttpsUrl(metadata.announcement, "announcement");
     requireHttpsUrl(metadata.coverSource, "coverSource");
+    if (metadata.coverReference !== undefined) {
+      const reference = requireText(metadata.coverReference, "coverReference");
+      if (reference.startsWith("/place-images/")) {
+        if (!/^\/place-images\/[a-zA-Z0-9._-]+$/.test(reference)) throw new Error("Invalid coverReference path");
+        await access(join(root, "public", reference.slice(1)));
+      } else {
+        requireHttpsUrl(reference, "coverReference");
+      }
+    }
     requireHttpsUrl(metadata.locationSource, "locationSource");
     const dates = validateEventDates(metadata.dates);
     const participation = validateEventParticipation(metadata.price, metadata.booking);
