@@ -4,6 +4,22 @@ import { createPlaceFeatureCollection } from "./placeSource";
 
 export const MARKER_IMAGE_SIZE = 120;
 export const MARKER_IMAGE_PIXEL_RATIO = 2;
+export const EVENT_DATE_BADGE_IMAGE_ID = "event-date-badge";
+
+export function createEventDateBadgeImage(): ImageData {
+  const canvas = document.createElement("canvas");
+  canvas.width = 48;
+  canvas.height = 28;
+  const context = canvas.getContext("2d");
+  if (!context) return new ImageData(48, 28);
+  drawRoundedRect(context, 1, 1, 46, 26, 13);
+  context.fillStyle = "#FDFAF6";
+  context.fill();
+  context.strokeStyle = "#E0D8CE";
+  context.lineWidth = 2;
+  context.stroke();
+  return context.getImageData(0, 0, 48, 28);
+}
 
 type MarkerImageMap = {
   addImage: (id: string, image: ImageData, options?: { pixelRatio?: number }) => unknown;

@@ -1,4 +1,5 @@
 import type { Map } from "maplibre-gl";
+import { EVENT_DATE_BADGE_IMAGE_ID } from "./markerImages";
 
 export const PLACE_SOURCE_ID = "places";
 export const PLACE_LABEL_LAYER_ID = "place-marker-labels";
@@ -46,6 +47,15 @@ export function addPlaceLayers(map: Map) {
       paint: {
         "icon-opacity": MARKER_INTERACTION_PROGRESS
       }
+    });
+  }
+
+  if (!map.getLayer("event-marker-dates")) {
+    map.addLayer({
+      id: "event-marker-dates", type: "symbol", source: PLACE_SOURCE_ID,
+      filter: ["has", "eventMarkerLabel"],
+      layout: { "text-field": ["get", "eventMarkerLabel"], "text-font": ["Noto Sans Bold"], "text-size": 9, "text-offset": [0, -3.1], "text-anchor": "bottom", "text-allow-overlap": true, "text-ignore-placement": true, "icon-image": EVENT_DATE_BADGE_IMAGE_ID, "icon-text-fit": "both", "icon-text-fit-padding": [1, 3, 1, 3], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": MARKER_SORT_KEY },
+      paint: { "text-color": "#1A1410" }
     });
   }
 

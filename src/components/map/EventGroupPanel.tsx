@@ -1,0 +1,30 @@
+import { XIcon } from "lucide-react";
+import { sessionLabel, upcomingSessions } from "../../domain/eventMarkers";
+import { getPlaceName, type PlaceFeature } from "../../domain/places";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
+
+type Props = { places: PlaceFeature[]; onClose: () => void; onSelect: (place: PlaceFeature) => void };
+
+export function EventGroupPanel({ places, onClose, onSelect }: Props) {
+  return (
+    <aside aria-label="Мероприятия на площадке" className="fixed top-4 right-4 bottom-4 z-4 w-[min(410px,calc(100vw-32px))] overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-panel)] max-[700px]:top-auto max-[700px]:right-3 max-[700px]:bottom-[max(12px,env(safe-area-inset-bottom))] max-[700px]:left-3 max-[700px]:max-h-[60dvh] max-[700px]:w-auto">
+      <div className="flex items-start justify-between gap-3">
+        <div><h2 className="text-lg font-bold text-[var(--color-text)]">Мероприятия на площадке</h2><p className="mt-1 text-sm text-[var(--color-text-secondary)]">{places[0]?.properties.balloonContent.address}</p></div>
+        <IconButton aria-label="Закрыть список мероприятий" onClick={onClose} type="button"><XIcon aria-hidden="true" size={20} /></IconButton>
+      </div>
+      <ul className="mt-4 space-y-3">
+        {places.map((place) => <li key={place.id} className="rounded-xl border border-[var(--color-line)] p-3">
+          <p className="text-sm font-semibold text-[var(--color-accent-strong)]">{upcomingSessions(place).map((session) => sessionLabel(session)).join(", ")}</p>
+          <p className="mt-1 text-sm font-semibold text-[var(--color-text)]">{getPlaceName(place)}</p>
+          {place.properties.balloonContent.description.trim() ? (
+            <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+              {place.properties.balloonContent.description.trim()}
+            </p>
+          ) : null}
+          <Button className="mt-2" size="sm" aria-label={`Подробнее: ${getPlaceName(place)}`} onClick={() => onSelect(place)} type="button">Подробнее</Button>
+        </li>)}
+      </ul>
+    </aside>
+  );
+}

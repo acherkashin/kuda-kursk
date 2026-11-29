@@ -1,0 +1,23 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn } from "storybook/test";
+import type { PlaceFeature } from "../../domain/places";
+import { EventGroupPanel } from "./EventGroupPanel";
+
+const event = (id: string, name: string, date: string, time: string, description: string): PlaceFeature => ({
+  type: "Feature", id, geometry: { type: "Point", coordinates: [36.19, 51.73] },
+  properties: { id, balloonContent: { image: "", mapThumbnail: "", name, description, address: "Курск, улица Ленина, 1" },
+    event: { dates: [{ date, time }], price: null, booking: null } }
+});
+
+const meta = {
+  title: "Map/Event Group Panel",
+  component: EventGroupPanel,
+  parameters: { layout: "fullscreen" },
+  args: { places: [event("one", "Вечер джаза", "2099-12-05", "19:00", "Музыканты соберутся на сцене для джазового вечера. Гости услышат знакомые мелодии и импровизации."), event("two", "Концерт в воскресенье", "2099-12-06", "18:00", "В воскресенье на площадке выступит местная группа с новой программой.")], onClose: fn(), onSelect: fn() }
+} satisfies Meta<typeof EventGroupPanel>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const MultipleEvents: Story = {};
+export const WithoutDescription: Story = {
+  args: { places: [event("one", "Вечер джаза", "2099-12-05", "19:00", "")] }
+};

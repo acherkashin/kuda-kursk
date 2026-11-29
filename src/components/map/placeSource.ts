@@ -4,6 +4,7 @@ import type { MarkerLayout } from "./markerLayout";
 export type PlaceProperties = {
   id: string | number;
   name: string;
+  eventMarkerLabel?: string;
   markerImage?: string;
   markerImageId?: string;
   activeMarkerImageId?: string;
@@ -33,6 +34,9 @@ export function createPlaceFeatureCollection(
         id: place.id,
         name: place.properties.balloonContent.name
       };
+      if (typeof place.properties.eventMarkerLabel === "string") {
+        properties.eventMarkerLabel = place.properties.eventMarkerLabel;
+      }
       const markerImage = place.properties.balloonContent.mapThumbnail;
 
       if (markerImage) {

@@ -20,6 +20,7 @@ export type AnalyticsEvent =
   | { name: "community_map_opened"; params: { slug: string; placeCount: number; linkOnlyCount: number } }
   | { name: "events_map_opened"; params: { eventCount: number } }
   | { name: "events_category_selected"; params: { category: EventCategorySlug | "all" } }
+  | { name: "event_location_opened"; params: { eventCount: number } }
   | { name: "event_selected"; params: { eventId: string; source: "map" } }
   | { name: "event_announcement_opened"; params: { eventId: string } }
   | { name: "event_booking_opened"; params: { eventId: string } }

@@ -20,6 +20,8 @@ import {
   addMarkerImagePlaceholders,
   addMarkerImages,
   createDefaultMarkerImage,
+  createEventDateBadgeImage,
+  EVENT_DATE_BADGE_IMAGE_ID,
   MARKER_IMAGE_PIXEL_RATIO
 } from "./markerImages";
 import { createMarkerLayout, type MarkerLayout, updateMarkerLayoutSortKeys } from "./markerLayout";
@@ -401,6 +403,14 @@ export function KurskMap({
       if (!map.hasImage(DEFAULT_PLACE_MARKER_IMAGE_ID)) {
         map.addImage(DEFAULT_PLACE_MARKER_IMAGE_ID, createDefaultMarkerImage(), { pixelRatio: MARKER_IMAGE_PIXEL_RATIO });
       }
+      if (!map.hasImage(EVENT_DATE_BADGE_IMAGE_ID)) {
+        map.addImage(EVENT_DATE_BADGE_IMAGE_ID, createEventDateBadgeImage(), {
+          pixelRatio: 2,
+          stretchX: [[13, 35]],
+          stretchY: [[12, 16]],
+          content: [13, 0, 35, 28]
+        });
+      }
       const source = createPlaceFeatureCollection(places);
       map.addSource(PLACE_SOURCE_ID, {
         type: "geojson",
@@ -695,7 +705,9 @@ export function KurskMap({
             type="button"
             onClick={() => onPlaceSelect?.(place, "map")}
           >
-            {getPlaceName(place)}
+            {typeof place.properties.eventGroupCount === "number" && place.properties.eventGroupCount > 1
+              ? `Мероприятия по адресу ${place.properties.balloonContent.address}, ${place.properties.eventGroupCount} событий, ${String(place.properties.eventMarkerLabel)}`
+              : `${getPlaceName(place)}${place.properties.eventMarkerLabel ? `, ${String(place.properties.eventMarkerLabel)}` : ""}`}
           </button>
         ))}
       </div>

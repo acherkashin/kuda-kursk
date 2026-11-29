@@ -9,6 +9,8 @@ import { ResultsSummary } from "../components/filters/ResultsSummary";
 import { MapFallback } from "../components/map/MapFallback";
 import type { MapFitBoundsRequest } from "../components/map/KurskMap";
 import { MapTopControls } from "../components/map/MapTopControls";
+import { EventGroupPanel } from "../components/map/EventGroupPanel";
+import { eventMarkerLabel, groupEventMarkers } from "../domain/eventMarkers";
 import { PublicMapFallback } from "../components/map/PublicMapFallback";
 import { PwaInstallNotice } from "../components/pwa/PwaInstallNotice";
 import { ANALYTICS_CONSENT_UI_ENABLED, isAnalyticsSessionOptOutActive } from "../config/analytics";
@@ -43,6 +45,7 @@ type MapLoad = { slug: string; places: PlaceFeature[] } | { slug: string; error:
 export function App() {
   const [mapLoad, setMapLoad] = useState<MapLoad | null>(null);
   const [activePlace, setActivePlace] = useState<PlaceFeature | null>(null);
+  const [activeEventGroupKey, setActiveEventGroupKey] = useState<string | null>(null);
   const [fitBoundsRequest, setFitBoundsRequest] = useState<MapFitBoundsRequest | null>(null);
   const [query, setQuery] = useState("");
   const fitBoundsRequestIdRef = useRef(0);
@@ -88,9 +91,14 @@ export function App() {
   const selectedPlaceId = searchParams.get("place")?.trim() ?? "";
   const mapZoom = parseMapZoom(searchParams.get(MAP_ZOOM_SEARCH_PARAM)) ?? undefined;
   const visiblePlaces = useMemo(() => searchPlaces(categoryPlaces, query), [categoryPlaces, query]);
+  const eventGroups = useMemo(() => isEventsMap ? groupEventMarkers(visiblePlaces) : [], [isEventsMap, visiblePlaces]);
+  const mapPlaces = useMemo(() => isEventsMap ? eventGroups.map((group) => ({
+    ...group[0]!, properties: { ...group[0]!.properties, eventMarkerLabel: eventMarkerLabel(group), eventGroupCount: group.length }
+  })) : visiblePlaces, [eventGroups, isEventsMap, visiblePlaces]);
+  const activeEventGroup = eventGroups.find((group) => group[0]?.geometry.coordinates.join(",") === activeEventGroupKey);
   const hasActiveSearch = query.trim().length > 0;
   const isFiltered = hasActiveSearch || activeCategory !== null;
-  const hasActivePlace = activePlace !== null;
+  const hasActivePlace = activePlace !== null || !!activeEventGroup;
   const hasAnalyticsNotice =
     !hasActivePlace && !isAboutOpen && ANALYTICS_CONSENT_UI_ENABLED && !analyticsConsent;
   const showPwaInstallNotice =
@@ -158,6 +166,7 @@ export function App() {
 
   useEffect(() => {
     setActivePlace(null);
+    setActiveEventGroupKey(null);
     setFitBoundsRequest(null);
     handledAutomaticFitKeyRef.current = null;
     resetSearch();
@@ -258,6 +267,7 @@ export function App() {
 
   const handlePlaceSelect = useCallback(
     (place: PlaceFeature, source: "map") => {
+      setActiveEventGroupKey(null);
       updateSearchParams((nextSearchParams) => {
         nextSearchParams.set("place", getPlaceId(place));
       });
@@ -270,6 +280,18 @@ export function App() {
     },
     [analytics, updateSearchParams]
   );
+
+  const handleMapMarkerSelect = useCallback((place: PlaceFeature) => {
+    const group = eventGroups.find((items) => items[0]?.id === place.id);
+    if (group && group.length > 1) {
+      setActivePlace(null);
+      updateSearchParams((params) => params.delete("place"));
+      setActiveEventGroupKey(group[0]!.geometry.coordinates.join(","));
+      analytics.track({ name: "event_location_opened", params: { eventCount: group.length } });
+      return;
+    }
+    handlePlaceSelect(place, "map");
+  }, [analytics, eventGroups, handlePlaceSelect, updateSearchParams]);
 
   const handleMapZoomChange = useCallback(
     (zoom: number) => {
@@ -445,12 +467,12 @@ export function App() {
             activePlace={activePlace}
             fitBoundsRequest={fitBoundsRequest}
             isEventsMap={isEventsMap}
-            places={visiblePlaces}
+            places={mapPlaces}
             reserveNoticeSpace={isEventsMap && hasFloatingNotice}
             zoom={mapZoom}
             onFitPlaces={handleFitPlaces}
             onZoomChange={handleMapZoomChange}
-            onPlaceSelect={handlePlaceSelect}
+            onPlaceSelect={handleMapMarkerSelect}
           />
         </Suspense>
       ) : null}
@@ -492,6 +514,7 @@ export function App() {
           ) : null}
         </>
       ) : null}
+      {activeEventGroup ? <EventGroupPanel places={activeEventGroup} onClose={() => setActiveEventGroupKey(null)} onSelect={(place) => handlePlaceSelect(place, "map")} /> : null}
       {activePlace ? (
         <Suspense fallback={null}>
           <PlaceDetailsPanel
