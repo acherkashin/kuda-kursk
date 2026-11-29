@@ -28,3 +28,5 @@ output/telegram/
 storybook-static/
 
 .superpowers
+
+output/vk/
