@@ -30,3 +30,4 @@ storybook-static/
 .superpowers
 
 output/vk/
+output/events-inbox/

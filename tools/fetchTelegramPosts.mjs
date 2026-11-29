@@ -1,12 +1,11 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { Logger, TelegramClient, sessions } from "telegram";
+import { createEventInbox, writePostExport } from "./eventPostInbox.mjs";
 
 const SOURCE_FILE = new URL("../content/events/sources.json", import.meta.url);
-const DEFAULT_OUTPUT = fileURLToPath(new URL("../output/telegram/events-posts.json", import.meta.url));
 const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const PUBLIC_CHANNEL_URL = /^https:\/\/t\.me\/([a-z][a-z0-9_]{3,31})\/?$/i;
@@ -211,36 +210,27 @@ async function selectSources(usernames) {
   return selected;
 }
 
-async function writeReport(output, report) {
-  const temporary = `${output}.${randomUUID()}.tmp`;
-  await mkdir(dirname(output), { recursive: true });
-  try {
-    await writeFile(temporary, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx" });
-    await rename(temporary, output);
-  } finally {
-    await rm(temporary, { force: true });
-  }
-}
-
 async function main() {
   const { values } = parseArgs({
     options: {
       channel: { type: "string", multiple: true, default: [] },
-      output: { type: "string", default: DEFAULT_OUTPUT },
+      "output-dir": { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
 
   if (values.help) {
-    console.log("Использование: pnpm events:telegram [--channel <имя>]... [--output <файл>]");
+    console.log("Использование — pnpm events:telegram [--channel <имя>]... [--output-dir <папка>]");
     return 0;
   }
 
   const sources = await selectSources(values.channel);
   const report = await collectTelegramPosts(sources, clientFromEnvironment);
-  const output = resolve(values.output);
-  await writeReport(output, report);
-  console.log(JSON.stringify({ output, ...report.summary, errors: report.errors }));
+  const outputDir = values["output-dir"] ? resolve(values["output-dir"]) : join(await createEventInbox(), "telegram");
+  const count = await writePostExport({
+    outputDir, platform: "Telegram", window: report.window, sources: report.channels, errors: report.errors,
+  });
+  console.log(`Постов Telegram сохранено ${count} · ${outputDir}`);
   if (report.errors.length > 0) return 2;
   return report.summary.error > 0 ? 1 : 0;
 }

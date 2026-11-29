@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { ExportError, communityName, loadPublicWall, readPublicWall, writeAtomically } from "./vkPublicWall.mjs";
+import { createEventInbox, writePostExport } from "./eventPostInbox.mjs";
+import { ExportError, communityName, loadPublicWall, readPublicWall } from "./vkPublicWall.mjs";
 
 const sourceFile = new URL("../content/events/sources.json", import.meta.url);
-const defaultOutput = "output/vk/events-posts.json";
 const windowMs = 7 * 24 * 60 * 60 * 1000;
 
 async function readSources(names) {
@@ -96,11 +96,11 @@ async function collectCommunity(community, from, to) {
 async function main() {
   const { values } = parseArgs({ options: {
     community: { type: "string", multiple: true, default: [] },
-    output: { type: "string", default: defaultOutput },
+    "output-dir": { type: "string" },
     help: { type: "boolean", short: "h" },
   } });
   if (values.help) {
-    console.log("Использование: pnpm events:vk [--community <имя или clubID>]... [--output <файл>]");
+    console.log("Использование — pnpm events:vk [--community <имя или clubID>]... [--output-dir <папка>]");
     return 0;
   }
 
@@ -108,7 +108,6 @@ async function main() {
   const to = Date.now();
   const from = to - windowMs;
   const communities = [];
-  const summary = { communities: sources.length, ok: 0, empty: 0, partial: 0, error: 0, posts: 0 };
   for (const source of sources) {
     const community = {
       source_url: source.url,
@@ -121,21 +120,17 @@ async function main() {
     };
     await collectCommunity(community, from, to);
     communities.push(community);
-    summary[community.status] += 1;
-    summary.posts += community.posts.length;
   }
 
-  const output = resolve(values.output);
-  const report = {
-    schema_version: 1,
-    platform: "vk",
+  const outputDir = values["output-dir"] ? resolve(values["output-dir"]) : join(await createEventInbox(), "vk");
+  const count = await writePostExport({
+    outputDir,
+    platform: "ВКонтакте",
     window: { from: new Date(from).toISOString(), to: new Date(to).toISOString() },
-    summary,
-    communities,
-  };
-  await writeAtomically(output, `${JSON.stringify(report, null, 2)}\n`);
-  console.log(JSON.stringify({ output, ...report.summary }));
-  return summary.partial || summary.error ? 1 : 0;
+    sources: communities,
+  });
+  console.log(`Постов ВКонтакте сохранено ${count} · ${outputDir}`);
+  return communities.some(({ status }) => status === "partial" || status === "error") ? 1 : 0;
 }
 
 try {
