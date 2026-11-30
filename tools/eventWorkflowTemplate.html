@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Как обновлялась афиша</title>
+<style>
+:root{color-scheme:light;--page:#f4f2ed;--paper:#fffdf9;--ink:#201e19;--muted:#615b53;--line:#ded8ce;--accent:#264940;--soft:#e9eee8;--radius:14px}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1680px;margin:auto;padding:clamp(16px,3vw,48px)}
+h1,h2,h3,p{margin:0}h1{font:600 clamp(30px,4vw,56px)/1.03 Georgia,serif;letter-spacing:-.035em}
+h2{font-size:19px}h3{font-size:15px}a{color:#254f45;text-underline-offset:3px}a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #367d68;outline-offset:3px}
+.header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+.kicker{color:#5b574c;font-size:13px;font-weight:650;margin-bottom:8px}.intro{margin-top:10px;color:var(--muted);max-width:60ch}
+.links{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;padding-bottom:3px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.metric,.toolbar,.diagram,.inspector,.notes,.source-list{border:1px solid var(--line);background:var(--paper);border-radius:var(--radius)}
+.metric{padding:11px 14px;color:var(--muted);font-size:13px}.metric strong{display:block;font-size:24px;letter-spacing:-.06em;color:var(--ink);line-height:1.16}
+.toolbar{display:flex;gap:12px;padding:12px;align-items:end;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 180px}.field:first-child{flex:1.38 1 230px}.field span{font-weight:650;font-size:12px;color:#514d46}
+button,select,input{font:inherit}select,input,button{border:1px solid #cfc7bb;border-radius:8px;background:#fffefa;color:var(--ink);min-height:40px}
+select,input{width:100%;padding:7px 9px}button{padding:7px 10px;font-size:13px;cursor:pointer;font-weight:630}
+button:hover{background:#eeeae2}button:disabled,input:disabled,select:disabled{opacity:.58;cursor:default}
+.key{display:flex;gap:6px 13px;flex-wrap:wrap;align-items:center;margin:13px 0 9px;padding:0;list-style:none;font-size:13px;color:#493f36}
+.key li{display:flex;align-items:center;gap:5px}.swatch{width:10px;height:10px;border:1px solid #65595088;border-radius:3px}
+.swatch.added{background:#dfeee4}.swatch.restored{background:#dfeaf7}.swatch.needs{background:#ffedc3}
+.swatch.related{background:#eee6f6}.swatch.skip{background:#eae7e0}.swatch.unknown{background:#fffefa}
+.context{margin:0 0 14px;font-size:13px;color:var(--muted)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,320px);gap:12px;align-items:start}
+.diagram{overflow:hidden;min-width:0}
+.diagram-head{position:relative;display:flex;gap:7px;flex-wrap:wrap;align-items:center;min-height:62px;padding:10px 12px;padding-inline-end:64px;border-bottom:1px solid var(--line)}
+.diagram-head .fullscreen-button,.inspector .inspector-close{display:grid;place-items:center;width:44px;height:44px;padding:0}
+.diagram-head .fullscreen-button{position:absolute;inset-block-start:8px;inset-inline-end:10px}
+.fullscreen-button svg,.inspector-close svg{width:20px;height:20px;pointer-events:none}
+.fullscreen-button .collapse-icon,.workspace.expanded .fullscreen-button .expand-icon{display:none}
+.workspace.expanded .fullscreen-button .collapse-icon{display:block}
+.diagram-head h2{margin-right:auto;font-size:15px}.diagram-head button{min-height:34px}.zoom-label{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);min-width:35px;text-align:center}
+.viewport{height:clamp(420px,64vh,760px);overflow:auto;padding:12px;background:radial-gradient(#d6cdbf 0.8px,transparent 0) 0 0/16px 16px,#f8f5ef;overscroll-behavior:contain}
+.viewport svg{display:block;max-width:none;height:auto;overflow:visible}.viewport .node[role=button]{cursor:pointer}
+.viewport .node[role=button]:focus :is(rect,polygon,circle,path),.viewport .node.current :is(rect,polygon,circle,path){stroke:#0f5f4b!important;stroke-width:2.5px!important}
+.message{padding:12px;color:var(--muted)}
+.inspector{padding:15px;overflow-wrap:anywhere;min-height:220px;max-height:calc(64vh + 56px);overflow:auto}
+.inspector h2{margin-bottom:5px}.inspector p+p{margin-top:7px}.inspector .secondary{font-size:13px;color:var(--muted);line-height:1.45}
+.inspector ul,.inspector ol{padding-left:20px;margin:9px 0}.inspector li+li{margin-top:6px}
+.inspector .badge{display:inline-block;color:#374c42;background:var(--soft);border-radius:5px;padding:2px 6px;font-size:11px;font-weight:700;margin-bottom:7px}
+.inspector .card{border-top:1px solid var(--line);padding-top:9px;margin-top:11px}.inspector .card a{font-size:13px}
+.inspector button{margin-top:8px}.inspector blockquote{margin:12px 0;color:var(--muted);font-size:13px;border-left:2px solid var(--line);padding-left:9px}
+.workspace.expanded{position:fixed;inset:0;z-index:1000;display:block;background:var(--paper)}
+body.diagram-expanded{overflow:hidden}
+.workspace.expanded .diagram{display:flex;flex-direction:column;height:100%;border:0;border-radius:0}
+.workspace.expanded .diagram-head{flex:0 0 auto}
+.workspace.expanded .viewport{flex:1 1 auto;height:auto;min-height:0}
+.workspace.expanded .viewport>svg{margin-inline:auto}
+.inspector .inspector-close,.workspace.expanded:not(.details-open) .inspector{display:none}
+.workspace.expanded .inspector{position:absolute;inset-inline-end:12px;inset-block-end:12px;width:min(340px,calc(100% - 24px));min-height:0;max-height:min(65dvh,calc(100% - 102px));box-shadow:0 12px 36px #30241b24}
+.workspace.expanded .inspector-close{display:grid;position:sticky;inset-block-start:0;float:inline-end;margin:0 0 6px 6px}
+.notes,.source-list{margin-top:13px;padding:13px 16px}.notes summary,.source-list summary{cursor:pointer;font-weight:650}
+.notes textarea{width:100%;resize:vertical;border:1px solid var(--line);border-radius:7px;margin-top:8px;min-height:150px;background:#faf8f3;font:12px/1.5 ui-monospace,SFMono-Regular,monospace;padding:9px;color:var(--ink)}
+.notes p,.source-list p{font-size:13px;color:var(--muted);margin-top:7px}
+.source-list ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 20px;list-style:none;padding:0;font-size:13px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+@media(max-width:800px){.workspace{grid-template-columns:1fr}.inspector{max-height:none}.viewport{height:clamp(360px,52vh,620px)}
+.workspace.expanded .inspector{max-height:min(54dvh,calc(100% - 120px))}}
+@media(max-width:480px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar{gap:8px}.field{flex-basis:145px}
+.diagram-head{padding-inline-end:12px;gap:4px}
+.diagram-head h2{flex-basis:100%;min-height:44px;display:flex;align-items:center;padding-inline-end:54px}
+.diagram-head button:not(.fullscreen-button){font-size:12px;padding-inline:8px}}
+</style>
+</head>
+<body>
+<main>
+<header class="header">
+  <div><p class="kicker" id="run-date">Афиша Курской области</p><h1>Как обрабатывались посты</h1><p class="intro">От выгрузки источников до карточек на карте. Выберите источник или откройте все связи. Нажмите на пост, чтобы увидеть действия, ссылки и основания решения.</p></div>
+  <div class="links" id="run-links"></div>
+</header>
+<section class="metrics" aria-label="Покрытие запуска">
+  <div class="metric"><strong id="source-total"></strong>источников в отчёте</div>
+  <div class="metric"><strong id="post-total"></strong>сохранено постов</div>
+  <div class="metric"><strong id="card-total"></strong>карточек обработано</div>
+  <div class="metric"><strong id="error-total"></strong>источников с ошибками</div>
+</section>
+<section class="toolbar" aria-label="Управление схемой">
+  <label class="field"><span>Вид или источник</span><select id="scope">
+    <option value="overview">Схема запуска</option><option value="all">Все связи</option>
+  </select></label>
+  <label class="field"><span>Результат обработки</span><select id="filter">
+    <option value="">Любой результат</option><option value="added">Добавлено в афишу</option><option value="restored">Возвращена карточка</option><option value="updated">Обновлена карточка</option>
+    <option value="needs">Требует уточнения</option><option value="related">Альбом, повтор или репост</option><option value="skip">Пропущено при отборе</option><option value="unknown">Только выгрузка</option>
+  </select></label>
+  <label class="field"><span>Поиск по постам</span><input id="query" type="search" placeholder="Номер, название или действие" autocomplete="off"></label>
+</section>
+<ul class="key" aria-label="Цвета узлов">
+ <li><i class="swatch added"></i>Добавлено</li><li><i class="swatch restored"></i>Возвращено или обновлено</li><li><i class="swatch needs"></i>Уточнить</li>
+ <li><i class="swatch related"></i>Связанный пост (альбом, повтор или репост)</li><li><i class="swatch skip"></i>Пропустить</li><li><i class="swatch unknown"></i>Решение не записано</li>
+</ul>
+<p class="context"><strong>Откуда известно действие.</strong> «В запуске» означает, что оно подтверждено сводкой, карточкой или выполненными проверками. «По архиву» — ретроспективный разбор текста или связи по ID альбома. «Только выгрузка» — для вложения нет записи о просмотре. Большую схему можно прокручивать по обеим осям.</p>
+<div class="workspace" id="workspace">
+ <section class="diagram" aria-labelledby="graph-title">
+  <header class="diagram-head">
+   <h2 id="graph-title">Схема запуска</h2><button type="button" id="minus" aria-label="Уменьшить диаграмму">−</button>
+   <output class="zoom-label" id="scale" aria-label="Масштаб диаграммы">100%</output>
+   <button type="button" id="plus" aria-label="Увеличить диаграмму">+</button>
+   <button type="button" id="fit">По ширине</button><button type="button" id="copy">Копировать Mermaid</button>
+   <button type="button" id="fullscreen" class="fullscreen-button" aria-label="Развернуть диаграмму на всю страницу" title="Развернуть диаграмму на всю страницу">
+    <svg class="expand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+    <svg class="collapse-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m13-5v3a2 2 0 0 0 2 2h3M3 16h3a2 2 0 0 1 2 2v3m8 0v-3a2 2 0 0 1 2-2h3"/></svg>
+   </button>
+  </header>
+  <div class="viewport" id="viewport" tabindex="0" aria-label="Прокручиваемая диаграмма"><p class="message">Строим диаграмму…</p></div>
+  <span class="visually-hidden" id="announce" role="status"></span>
+ </section>
+ <aside class="inspector" id="inspector" aria-label="Подробности выбранного узла">
+  <button type="button" class="inspector-close" id="inspector-close" aria-label="Закрыть подробности" title="Закрыть подробности">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+  </button>
+  <div id="inspector-content"></div>
+ </aside>
+</div>
+<details class="notes"><summary>Исходный код Mermaid текущего вида</summary>
+ <p>Узлы и связи текущего вида можно скопировать в редактор Mermaid.</p>
+ <label for="raw" class="visually-hidden">Исходный код Mermaid</label><textarea id="raw" readonly spellcheck="false"></textarea>
+</details>
+<details class="source-list"><summary id="outside-title">Источники вне выгрузки</summary>
+ <p>В этом запуске скрипты читали Telegram и ВКонтакте. Сайты могли использоваться для ручной сверки анонсов.</p>
+ <ul id="outside"></ul>
+</details>
+</main>
+<noscript><p class="message">Включите JavaScript, чтобы просмотреть Mermaid в этом локальном файле.</p></noscript>
+<script id="run-data" type="application/json">@@DATA@@</script>
+@@MERMAID@@
+<script>
+(() => {
+'use strict';
+const data = JSON.parse(document.querySelector('#run-data').textContent);
+const sourceById = new Map(data.sources.map(source => [source.id, source]));
+const postById = new Map(data.sources.flatMap(source => source.posts).map(post => [post.id, post]));
+const platformNames = {telegram:'Telegram',vk:'ВКонтакте',instagram:'Instagram',max:'MAX',website:'Сайт'};
+const resultNames = {mixed:'Несколько результатов',added:'Добавлено',restored:'Карточка возвращена',updated:'Карточка обновлена',needs:'Требует уточнения',related:'Связанный пост',skip:'Пропустить',unknown:'Решение не записано'};
+const evidenceNames = {run:'В запуске',archive:'По архиву',export:'Только выгрузка'};
+const sourceTotal = data.sources.length, postTotal = postById.size;
+const cardTotal = Object.keys(data.cards).length;
+const configuredTotal = sourceTotal + data.other.length;
+const reportDate = new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'UTC'})
+  .format(new Date(data.run.date+'T00:00:00Z'));
+const stageNotes = data.run.notes ?? {};
+const platformNotes = data.run.platformNotes ?? {};
+const coverOrigins = {'map-place':'Известное место на карте','event-card':'Существующая карточка события',announcement:'Изображение анонса'};
+const coverTreatments = {reused:'Использована готовая обложка',converted:'Подготовлены WebP и миниатюра',redesigned:'Обложка переоформлена'};
+function platformStage(platform,title,method) {
+  const sources=data.sources.filter(source=>source.platform===platform);
+  const posts=sources.reduce((sum,source)=>sum+source.posts.length,0);
+  return {title,short:sources.length+' источников · '+countPosts(posts),steps:[method,...(platformNotes[platform] ?? [])]};
+}
+const stage = {
+  START:{title:'Проверка проекта',short:configuredTotal+' настроенных источников',steps:['Проверка справочника и локальных карточек перед запуском.']},
+  NETWORK:{title:'Выгрузил публикации',short:'Telegram и ВКонтакте',steps:['Команды отбирают включённые источники и сохраняют посты в Markdown.']},
+  TG:platformStage('telegram','Telegram','История публичных каналов через пользовательскую сессию GramJS. Для альбомов сохраняется общий ID.'),
+  VK:platformStage('vk','ВКонтакте','Первая выдача публичной стены. Оригиналы репостов за заданный период сохраняются вместе с постом.'),
+  ARCHIVE:{title:'Подготовил выгрузку',short:countPosts(postTotal),steps:['Файлы и статусы источников используются как основа для разбора постов.']},
+  REVIEW:{title:'Разобрал анонсы',short:'Дата · площадка · точка · дубли · обложка',steps:['Отбор и сверка отражены в действиях каждого поста. Происхождение обложки указано у карточки.']},
+  MAP:{title:'Подготовил карточки карты',short:cardTotal+' карточек · /maps/events',steps:['Карточки публикуются по маршруту /maps/events после загрузки актуальных данных карты.']},
+};
+const scope = document.querySelector('#scope'), filter = document.querySelector('#filter'), query = document.querySelector('#query');
+const viewport = document.querySelector('#viewport'), raw = document.querySelector('#raw');
+const workspace = document.querySelector('#workspace'), fullscreenButton = document.querySelector('#fullscreen');
+const inspectorPanel = document.querySelector('#inspector'), inspector = document.querySelector('#inspector-content');
+const inspectorClose = document.querySelector('#inspector-close');
+const isPageExpanded = () => workspace.classList.contains('expanded');
+let reportView, selectedNode;
+const graphTitle = document.querySelector('#graph-title'), announce = document.querySelector('#announce');
+let activeSvg, naturalWidth=0, zoom=1, revision=0, serial=0, inputTimer;
+const el = (name,text,cls) => Object.assign(document.createElement(name), {textContent:text ?? '', className:cls ?? ''});
+const append = (parent,name,text,cls) => {const node=el(name,text,cls);parent.append(node);return node;};
+function link(parent, caption, url) {
+  const local = /^(?:run-[a-z\d]{6}\.(?:summary\.md|posts\.zip)|\.\.\/\.\.\/content\/events\/event-[a-z\d-]+\.md|\.\.\/\.\.\/public\/place-images\/[a-z\d-]+\.webp)$/i.test(url);
+  const publicUrl = URL.canParse(url) && /^https:\/\//i.test(url) && !new URL(url).username && !new URL(url).password;
+  if (!local && !publicUrl) return append(parent,'span',caption);
+  const node=append(parent,'a',caption);
+  node.href=url;
+  if (publicUrl) {node.target='_blank';node.rel='noopener noreferrer';}
+  return node;
+}
+document.title+=' · '+reportDate;
+document.querySelector('#run-date').textContent+=' · '+reportDate;
+document.querySelector('#source-total').textContent=sourceTotal;
+document.querySelector('#post-total').textContent=postTotal;
+document.querySelector('#card-total').textContent=cardTotal;
+document.querySelector('#error-total').textContent=data.sources.filter(source=>source.status==='error').length;
+scope.querySelector('[value="all"]').textContent='Все связи · '+countPosts(postTotal);
+const runLinks=document.querySelector('#run-links');
+for (const [key,label] of [['summary','Сводка запуска'],['archive','Архив Markdown']]) {
+  if (data.links?.[key]) link(runLinks,label,data.links[key]);
+}
+document.querySelector('#outside-title').textContent+=' · '+data.other.length;
+for (const platform of ['telegram','vk']) {
+  const group=el('optgroup');group.label=platformNames[platform];
+  for (const source of data.sources.filter(s=>s.platform===platform)) {
+    const option=append(group,'option',source.title+' · '+(source.count || (source.status==='error'?'ошибка':'0')));
+    option.value=source.id;
+  }
+  scope.append(group);
+}
+for (const source of data.other) {
+  const item=append(document.querySelector('#outside'),'li');
+  link(item,source.title,source.url);
+  item.append(' · '+platformNames[source.platform]+(source.disabled?' · выключен':''));
+}
+function countPosts(count) {
+  const rest=count%100,last=count%10;
+  const ending=rest>=11&&rest<=14?'ов':last===1?'':last>=2&&last<=4?'а':'ов';
+  return count+' пост'+ending;
+}
+function sourceStatus(source) {
+  if (source.status==='error') return 'Ошибка · '+countPosts(source.count);
+  if (source.status==='partial') return 'Частичная выгрузка · '+countPosts(source.count);
+  if (source.status==='unknown') return 'Нет итогового статуса · '+countPosts(source.count);
+  if (source.status==='empty') return 'Проверен · постов за период нет';
+  return (source.digest?'Источник-афиша · ':'')+countPosts(source.count);
+}
+function setInspector(title,badge,subtitle) {
+  inspector.replaceChildren();
+  if (badge) append(inspector,'span',badge,'badge');
+  append(inspector,'h2',title);
+  if (subtitle) append(inspector,'p',subtitle,'secondary');
+}
+function listSteps(parent, steps) {
+  const list=append(parent,'ol');
+  for (const step of steps) append(list,'li',step);
+}
+function inspectSource(source) {
+  setInspector(source.title,platformNames[source.platform],sourceStatus(source));
+  link(append(inspector,'p'),'Открыть источник',source.url);
+  append(inspector,'p','Категории: '+source.categories.join(', '),'secondary');
+  if (source.instruction) append(inspector,'p',source.instruction,'secondary');
+  const steps = [];
+  if (source.status==='error' || source.status==='partial') {
+    steps.push(source.error || 'Подробности есть в сводке платформы.');
+  } else if (source.status==='empty') {
+    steps.push('Проверил источник. В заданном окне постов нет.');
+  } else if (source.status==='unknown') {
+    steps.push('Итоговый статус проверки источника не зафиксирован.');
+  }
+  if (source.posts.length) steps.push('В Markdown сохранено '+countPosts(source.count)+'.');
+  if (source.digest) steps.push('Источник-афиша. Принимаются проверенные анонсы, обложки оформляются по редакционным правилам.');
+  if (steps.length) listSteps(inspector,steps);
+
+}
+function showSource(source) {
+  scope.value=source.id;filter.value='';query.value='';draw();inspectSource(source);
+}
+function inspectPost(post) {
+  const source=sourceById.get(post.source);
+  setInspector(post.title,evidenceNames[post.evidence],platformNames[source.platform]+' · '+source.title+' · №'+post.number+' · '+post.date+' МСК');
+  append(inspector,'p',resultNames[post.kind]);
+  link(append(inspector,'p'),'Открыть исходный пост',post.url);
+  if (post.steps.length) listSteps(inspector,post.steps);
+  else append(inspector,'p','Редакционное решение не записано.','secondary');
+  if (post.media.length || post.album) append(inspector,'p',
+    (post.media.length?'Вложения: '+[...new Set(post.media)].join(', ')+'. ':'')+(post.album?'Альбом '+post.album+'.':''),'secondary');
+  if (post.relatedTo) {
+    const caption=postById.get(post.relatedTo);
+    const jump=append(inspector,'button','К посту с подписью №'+caption.number);
+    jump.type='button';jump.onclick=()=>inspectPost(caption);
+  }
+  for (const url of post.reposts) link(append(inspector,'p'),'Оригинал репоста',url);
+  if (post.excerpt) append(inspector,'blockquote',post.excerpt);
+  for (const cardId of post.cards) {
+    const card=data.cards[cardId];
+    const entry=append(inspector,'section','','card');
+    append(entry,'h3',card.title);
+    append(entry,'p',card.dates.map(d=>d.date+(d.endDate?' — '+d.endDate:'')+(d.time?' · '+d.time:'')).join(', '),'secondary');
+    append(entry,'p',card.address,'secondary');
+    link(entry,'Анонс карточки',card.announcement);
+    entry.append(' · ');
+    link(entry,'Markdown','../../content/events/'+cardId+'.md');
+    if (card.cover) {
+      append(entry,'p',coverOrigins[card.cover.origin]+' · '+coverTreatments[card.cover.treatment],'secondary');
+      append(entry,'p',card.cover.note,'secondary');
+      const reference=card.cover.reference;
+      const href=reference.startsWith('/place-images/')?'../../public'+reference:reference;
+      link(entry,'Референс обложки',href);
+    }
+  }
+  append(inspector,'p',post.path,'secondary');
+}
+function inspectStage(id) {
+  const item=stage[id];
+  setInspector(item.title,'Шаг запуска',item.short);
+  listSteps(inspector,[...item.steps,...(stageNotes[id] ?? [])]);
+}
+function makeGraph() {
+  const short = scope.value==='overview';
+  const source=sourceById.get(scope.value);
+  const selected=source?[source]:data.sources;
+  const q=query.value.trim().toLocaleLowerCase('ru');
+  const outcome=filter.value;
+  const nodeText=(text,length=61)=>{
+    const safe=text.replaceAll('&',' и ').replace(/[<>"`]/g,'').replace(/\s+/g,' ').trim();
+    return safe.length>length?safe.slice(0,length-1)+'…':safe;
+  };
+  const label=(...lines)=>lines.map((line)=>nodeText(line)).join('<br/>');
+  const lines=['flowchart '+(short?'TD':'LR')];
+  const define=(id,content,cls)=>lines.push('  '+id+'["'+content+'"]:::'+cls);
+  const edge=(from,to)=>lines.push('  '+from+' --> '+to);
+  const platform=(name)=>{
+    const id=name==='telegram'?'TG':'VK';
+    define(id,label(stage[id].title,stage[id].short),'stage');
+    return id;
+  };
+  const declareSource=s=>define(s.id,label(s.title,sourceStatus(s)),s.status==='error'?'error':s.status==='empty'||s.status==='unknown'?'empty':'source');
+  let visible=0;
+  if (short) {
+    for (const id of ['START','NETWORK','ARCHIVE','REVIEW','MAP']) define(id,label(stage[id].title,stage[id].short),'stage');
+    edge('START','NETWORK');
+    edge('NETWORK',platform('telegram'));edge('NETWORK',platform('vk'));
+    for (const id of ['TG','VK']) edge(id,'ARCHIVE');
+    edge('ARCHIVE','REVIEW');edge('REVIEW','MAP');
+    for (const [p,id] of [['telegram','TG'],['vk','VK']]) {
+      const labelText='Источники · '+data.sources.filter(entry=>entry.platform===p).length;
+      define(id+'Sources',label(labelText,'Открыть связи с постами'),'source');
+      edge(id,id+'Sources');
+    }
+  } else {
+    if (!source) {platform('telegram');platform('vk');}
+    for (const s of selected) {
+      const matching=s.posts.filter(p=>
+        (!outcome || p.kind===outcome || (p.kind==='mixed' && p.outcomes.includes(outcome))) &&
+        (!q || [s.title,p.number,p.url,p.title,p.line,p.excerpt,...p.steps].join(' ').toLocaleLowerCase('ru').includes(q))
+      );
+      if (!source && (outcome || q) && !matching.length) continue;
+      declareSource(s);
+      if (!source) edge(s.platform==='telegram'?'TG':'VK',s.id);
+      for (const p of matching) {
+        define(p.id,label('№'+p.number+' · '+p.title,p.line,evidenceNames[p.evidence]),p.kind==='updated'?'restored':p.kind);
+        edge(s.id,p.id);
+      }
+      visible+=matching.length;
+    }
+  }
+  lines.push(
+   '  classDef stage fill:#264940,color:#ffffff,stroke:#264940',
+   '  classDef source fill:#e7efe7,color:#20372c,stroke:#799488',
+   '  classDef empty fill:#f0eee8,color:#534e43,stroke:#aaa293',
+   '  classDef error fill:#fae4de,color:#722a24,stroke:#ba6c60',
+   '  classDef added fill:#dfeee4,color:#234637,stroke:#6d907c',
+   '  classDef restored fill:#dfeaf7,color:#273f5b,stroke:#7c97b7',
+   '  classDef needs fill:#ffedc3,color:#694b16,stroke:#b18d4b',
+   '  classDef mixed fill:#dfeee4,color:#243e34,stroke:#b18d4b,stroke-width:3px',
+   '  classDef related fill:#eee6f6,color:#432f50,stroke:#9a85ab',
+   '  classDef skip fill:#eae7e0,color:#4c473e,stroke:#9b9385',
+   '  classDef unknown fill:#fffefa,color:#625c50,stroke:#9b9385,stroke-dasharray:4 3',
+  );
+  return {dsl:lines.join('\n'), visible, short, source};
+}
+function scale(factor) {
+  if (!activeSvg) return;
+  zoom=Math.min(2.5,Math.max(.2,factor));
+  activeSvg.style.width=(naturalWidth*zoom)+'px';
+  document.querySelector('#scale').textContent=Math.round(zoom*100)+'%';
+}
+function fit(maxZoom = isPageExpanded() ? 2.5 : 1, minZoom = .2) {
+  if (!naturalWidth) return;
+  const fitZoom = (viewport.clientWidth-26)/naturalWidth;
+  scale(Math.min(maxZoom,Math.max(minZoom,fitZoom)));
+}
+function wire(svg) {
+  for (const node of svg.querySelectorAll('.node')) {
+    const match=node.id.match(/^flowchart-(.+)-\d+$/);
+    const id=match?.[1];
+    const source=sourceById.get(id), post=postById.get(id);
+    let action;
+    if(source) action=()=>scope.value===source.id?inspectSource(source):showSource(source);
+    if(post) action=()=>inspectPost(post);
+    if(stage[id]) action=()=>inspectStage(id);
+    if(id==='TGSources' || id==='VKSources') action=()=>{
+      scope.value='all';
+      draw();
+      (isPageExpanded() ? viewport : scope).focus();
+    };
+    if(!action) continue;
+    const selectNode=()=>{
+      svg.querySelectorAll('.node.current').forEach(visible=>visible.classList.remove('current'));
+      node.classList.add('current');
+      selectedNode=node;
+      action();
+      if (isPageExpanded()) {
+        const showDetails = Boolean(source || post || stage[id]);
+        workspace.classList.toggle('details-open',showDetails);
+        if (showDetails) {
+          inspectorPanel.scrollTop=0;
+          inspectorClose.focus({preventScroll:true});
+        }
+      } else if (post && matchMedia('(max-width:800px)').matches) {
+        inspectorPanel.scrollIntoView({block:'nearest'});
+      }
+    };
+    node.setAttribute('role','button');node.setAttribute('tabindex','0');
+    node.setAttribute('aria-label',post?'Пост №'+post.number+' · '+post.title:node.textContent.trim());
+    node.addEventListener('click',selectNode);
+    node.addEventListener('keydown',event=>{
+      if(event.key==='Enter' || event.key===' ') {event.preventDefault();selectNode();}
+    });
+  }
+}
+mermaid.initialize({
+  startOnLoad:false,securityLevel:'strict',maxTextSize:150000,maxEdges:1100,theme:'base',
+  flowchart:{htmlLabels:false,useMaxWidth:false,curve:'basis',nodeSpacing:13,rankSpacing:42},
+  themeVariables:{fontFamily:'system-ui, sans-serif',fontSize:'14px',lineColor:'#8d897c',background:'#f8f5ef'},
+});
+async function draw() {
+  const request=++revision;
+  const {dsl,visible,short,source}=makeGraph();
+  raw.value=dsl;
+  const filtered=!!(query.value.trim() || filter.value);
+  graphTitle.textContent=short?'Схема запуска':(source?platformNames[source.platform]+' · '+source.title:'Все связи')+' · '+countPosts(visible);
+  activeSvg=null;naturalWidth=0;viewport.replaceChildren(el('p','Строим диаграмму…','message'));
+  if(!short && filtered && !visible) {
+    viewport.replaceChildren(el('p','По этому фильтру ничего не найдено.','message'));
+    announce.textContent='По этому фильтру ничего не найдено.';
+    return;
+  }
+  try {
+    const rendered=await mermaid.render('eventDiagram'+(++serial),dsl);
+    if (request!==revision) return;
+    viewport.innerHTML=rendered.svg;
+    activeSvg=viewport.querySelector('svg');
+    naturalWidth=activeSvg.viewBox.baseVal.width;
+    activeSvg.removeAttribute('width');
+    activeSvg.removeAttribute('height');
+    wire(activeSvg);
+    viewport.scrollTo(0,0);
+    if (isPageExpanded()) fit(1.5,.7);
+    else scale(Math.min(1,Math.max(.66,(viewport.clientWidth-26)/naturalWidth)));
+    announce.textContent=short?'Схема запуска готова.':`Диаграмма готова. На схеме ${visible} постов.`;
+  } catch(error) {
+    if(request!==revision) return;
+    console.error(error);
+    viewport.replaceChildren(el('p','Mermaid не смог построить схему. Исходный код доступен под диаграммой.','message'));
+  }
+}
+scope.addEventListener('change',()=>{
+  if(scope.value==='overview'){filter.value='';query.value='';inspectStage('START');}
+  else if(sourceById.has(scope.value)) inspectSource(sourceById.get(scope.value));
+  else setInspector('Все источники',null,'Выберите узел поста или источник на схеме.');
+  draw();
+});
+filter.addEventListener('change',()=>{if(scope.value==='overview' && filter.value)scope.value='all';draw();});
+query.addEventListener('input',()=>{if(scope.value==='overview' && query.value)scope.value='all';clearTimeout(inputTimer);inputTimer=setTimeout(draw,170);});
+document.querySelector('#minus').onclick=()=>scale(zoom/1.25);
+document.querySelector('#plus').onclick=()=>scale(zoom*1.25);
+document.querySelector('#fit').onclick=()=>fit();
+
+function setExpanded(active) {
+  if (active) {
+    reportView = {scope:scope.value, zoom, left:viewport.scrollLeft, top:viewport.scrollTop, pageTop:window.scrollY};
+  }
+  workspace.classList.toggle('expanded',active);
+  workspace.classList.remove('details-open');
+  document.body.classList.toggle('diagram-expanded',active);
+  for (const element of workspace.parentElement.children) {
+    if (element !== workspace) element.inert=active;
+  }
+  const label = active ? 'Свернуть диаграмму' : 'Развернуть диаграмму на всю страницу';
+  fullscreenButton.setAttribute('aria-label',label);
+  fullscreenButton.title=label;
+  if (active) {
+    workspace.setAttribute('role','dialog');
+    workspace.setAttribute('aria-modal','true');
+    workspace.setAttribute('aria-labelledby','graph-title');
+    fit(1.5,.7);
+    const factor = zoom/reportView.zoom;
+    viewport.scrollTo(reportView.left*factor,reportView.top*factor);
+  } else {
+    workspace.removeAttribute('role');
+    workspace.removeAttribute('aria-modal');
+    workspace.removeAttribute('aria-labelledby');
+    if (reportView.scope===scope.value) {
+      scale(reportView.zoom);
+      viewport.scrollTo(reportView.left,reportView.top);
+    } else {
+      fit();
+      viewport.scrollTo(0,0);
+    }
+    window.scrollTo(0,reportView.pageTop);
+  }
+  fullscreenButton.focus({preventScroll:true});
+}
+fullscreenButton.addEventListener('click',()=>setExpanded(!isPageExpanded()));
+inspectorClose.addEventListener('click',()=>{
+  workspace.classList.remove('details-open');
+  (selectedNode?.isConnected ? selectedNode : viewport).focus({preventScroll:true});
+});
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && isPageExpanded()) {
+    event.preventDefault();
+    setExpanded(false);
+  }
+});
+
+document.querySelector('#copy').onclick=async()=>{
+  try {await navigator.clipboard.writeText(raw.value);announce.textContent='Код Mermaid скопирован.';}
+  catch {
+    if (isPageExpanded()) setExpanded(false);
+    raw.closest('details').open=true;
+    raw.focus();raw.select();
+    announce.textContent='Код выделен. Нажмите команду копирования.';
+    return;
+  }
+  const button=document.querySelector('#copy');
+  button.textContent='Скопировано';
+  setTimeout(()=>{button.textContent='Копировать Mermaid';},1300);
+};
+inspectStage('START');
+draw();
+})();
+</script>
+</body>
+</html>

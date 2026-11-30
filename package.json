@@ -1,6 +1,6 @@
 {
   "name": "kursk-map-new",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.6.2",
@@ -16,6 +16,7 @@
     "events:telegram": "node --env-file-if-exists=.env tools/fetchTelegramPosts.mjs",
     "events:vk": "node tools/fetchVkPosts.mjs",
     "events:vk:photo": "node tools/fetchVkEventPhoto.mjs",
+    "events:report": "node tools/eventWorkflowReport.mjs",
     "test:unit": "vitest run",
     "test:telegram": "node --test tests/unit/fetchTelegramPosts.test.mjs",
     "test:e2e": "playwright test"
@@ -44,6 +45,7 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "jsdom": "27.2.0",
+    "mermaid": "11.12.0",
     "storybook": "10.4.2",
     "telegram": "2.26.22",
     "typescript": "6.0.3",

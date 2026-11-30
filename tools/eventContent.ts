@@ -50,6 +50,9 @@ export async function validateEventSources(root: string): Promise<number> {
     if (source.isEventDigest !== undefined && typeof source.isEventDigest !== "boolean") {
       throw new Error(`${entry}: isEventDigest must be a boolean`);
     }
+    if (source.instruction !== undefined) {
+      requireText(source.instruction, `${entry}: instruction`);
+    }
 
     const url = requireHttpsUrl(source.url, `${entry} URL`).replace(/\/$/, "");
     const categories: unknown = source.categories;
