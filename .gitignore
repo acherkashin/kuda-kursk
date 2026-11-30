@@ -20,6 +20,7 @@ coverage/
 output/playwright/
 playwright-report/
 test-results/
+.playwright-mcp/
 
 # Telegram-выгрузка
 output/telegram/
@@ -29,5 +30,9 @@ storybook-static/
 
 .superpowers
 
+# Локальные результаты и сессии источников мероприятий
+.venv-instagram/
+output/instagram/
 output/vk/
 output/events-inbox/
+.

@@ -5,7 +5,7 @@ import { createEventInbox, writePostExport } from "./eventPostInbox.mjs";
 import { ExportError, communityName, loadPublicWall, readPublicWall } from "./vkPublicWall.mjs";
 
 const sourceFile = new URL("../content/events/sources.json", import.meta.url);
-const windowMs = 7 * 24 * 60 * 60 * 1000;
+const defaultWindowDays = 7;
 
 async function readSources(names) {
   const entries = JSON.parse(await readFile(sourceFile, "utf8"));
@@ -97,16 +97,19 @@ async function main() {
   const { values } = parseArgs({ options: {
     community: { type: "string", multiple: true, default: [] },
     "output-dir": { type: "string" },
+    days: { type: "string" },
     help: { type: "boolean", short: "h" },
   } });
   if (values.help) {
-    console.log("Использование — pnpm events:vk [--community <имя или clubID>]... [--output-dir <папка>]");
+    console.log("Использование — pnpm events:vk [--community <имя или clubID>]... [--days <1–365>] [--output-dir <папка>]");
     return 0;
   }
 
   const sources = await readSources(values.community);
+  const days = values.days === undefined ? defaultWindowDays : Number(values.days);
+  if (!Number.isInteger(days) || days < 1 || days > 365) throw new ExportError("INVALID_DAYS");
   const to = Date.now();
-  const from = to - windowMs;
+  const from = to - days * 24 * 60 * 60 * 1000;
   const communities = [];
   for (const source of sources) {
     const community = {

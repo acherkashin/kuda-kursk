@@ -6,7 +6,7 @@ import { Logger, TelegramClient, sessions } from "telegram";
 import { createEventInbox, writePostExport } from "./eventPostInbox.mjs";
 
 const SOURCE_FILE = new URL("../content/events/sources.json", import.meta.url);
-const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_WINDOW_DAYS = 7;
 const REQUEST_TIMEOUT_MS = 30_000;
 const PUBLIC_CHANNEL_URL = /^https:\/\/t\.me\/([a-z][a-z0-9_]{3,31})\/?$/i;
 const TELEGRAM_ERRORS = new Set([
@@ -113,9 +113,9 @@ async function collectChannel(client, channel, fromMs, toMs) {
   }
 }
 
-export async function collectTelegramPosts(sources, createClient, now = new Date()) {
+export async function collectTelegramPosts(sources, createClient, now = new Date(), windowDays = DEFAULT_WINDOW_DAYS) {
   const toMs = now.getTime();
-  const fromMs = toMs - WINDOW_MS;
+  const fromMs = toMs - windowDays * 24 * 60 * 60 * 1000;
   const channels = sources.map(makeChannel);
   const errors = [];
 
@@ -215,17 +215,20 @@ async function main() {
     options: {
       channel: { type: "string", multiple: true, default: [] },
       "output-dir": { type: "string" },
+      days: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
 
   if (values.help) {
-    console.log("Использование — pnpm events:telegram [--channel <имя>]... [--output-dir <папка>]");
+    console.log("Использование — pnpm events:telegram [--channel <имя>]... [--days <1–365>] [--output-dir <папка>]");
     return 0;
   }
 
+  const days = values.days === undefined ? DEFAULT_WINDOW_DAYS : Number(values.days);
+  if (!Number.isInteger(days) || days < 1 || days > 365) throw new ExportError("INVALID_DAYS");
   const sources = await selectSources(values.channel);
-  const report = await collectTelegramPosts(sources, clientFromEnvironment);
+  const report = await collectTelegramPosts(sources, clientFromEnvironment, new Date(), days);
   const outputDir = values["output-dir"] ? resolve(values["output-dir"]) : join(await createEventInbox(), "telegram");
   const count = await writePostExport({
     outputDir, platform: "Telegram", window: report.window, sources: report.channels, errors: report.errors,
