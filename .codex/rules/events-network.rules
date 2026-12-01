@@ -1,0 +1,20 @@
+prefix_rule(
+    pattern = ["pnpm", ["events:telegram", "events:vk"], "--output-dir"],
+    decision = "allow",
+    justification = "Выгрузка публикаций для афиши из Telegram и ВКонтакте.",
+    match = [
+        "pnpm events:telegram --output-dir output/events-inbox/run-example/telegram",
+        "pnpm events:vk --output-dir output/events-inbox/run-example/vk",
+    ],
+    not_match = ["pnpm events:check", "pnpm events:report init output/events-inbox/run-example"],
+)
+
+prefix_rule(
+    pattern = ["pnpm", "events:vk:photo", "--source"],
+    decision = "allow",
+    justification = "Скачивание обложки к анонсу на публичной стене ВКонтакте.",
+    match = [
+        "pnpm events:vk:photo --source https://vk.ru/donut_bar --post https://vk.ru/wall-1_1 --output-dir output/events-inbox/run-example/covers",
+    ],
+    not_match = ["pnpm events:vk:photo --help", "pnpm exec node"],
+)
