@@ -4,11 +4,18 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { Logger, TelegramClient, sessions } from "telegram";
 import { createEventInbox, writePostExport } from "./eventPostInbox.mjs";
+import { writeAtomically } from "./vkPublicWall.mjs";
 
 const SOURCE_FILE = new URL("../content/events/sources.json", import.meta.url);
 const DEFAULT_WINDOW_DAYS = 7;
 const REQUEST_TIMEOUT_MS = 30_000;
 const PUBLIC_CHANNEL_URL = /^https:\/\/t\.me\/([a-z][a-z0-9_]{3,31})\/?$/i;
+const PUBLIC_POST_URL = /^https:\/\/t\.me\/(?:s\/)?([a-z][a-z0-9_]{3,31})\/([1-9]\d*)\/?(?:[?#].*)?$/i;
+const DOCUMENT_EXTENSIONS = new Map([
+  ["image/jpeg", ".jpg"], ["image/png", ".png"], ["image/webp", ".webp"],
+  ["image/gif", ".gif"], ["application/pdf", ".pdf"],
+]);
+const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 const TELEGRAM_ERRORS = new Set([
   "API_ID_INVALID", "AUTH_KEY_DUPLICATED", "AUTH_KEY_UNREGISTERED", "CHANNEL_INVALID",
   "CHANNEL_PRIVATE", "CHAT_ADMIN_REQUIRED", "PEER_ID_INVALID", "SESSION_EXPIRED",
@@ -66,6 +73,11 @@ function markChannelError(channel, error) {
   channel.errors.push(error);
 }
 
+function mediaMimeType(media) {
+  const document = media?.document;
+  return document?.className === "Document" ? document.mimeType : undefined;
+}
+
 function serializePost(message, username, publishedAt) {
   const text = message.message ?? "";
   const links = (message.entities ?? []).flatMap((entity) => {
@@ -75,6 +87,7 @@ function serializePost(message, username, publishedAt) {
     }
     return [];
   });
+  const mimeType = mediaMimeType(message.media);
   return {
     id: message.id,
     url: `https://t.me/${username}/${message.id}`,
@@ -82,17 +95,30 @@ function serializePost(message, username, publishedAt) {
     text,
     links: [...new Set(links)],
     media_type: message.media?.className ?? null,
+    ...(mimeType && { media_mime_type: mimeType }),
     grouped_id: message.groupedId?.toString() ?? null,
   };
+}
+
+async function connectUser(client) {
+  if (!await withTimeout(client.connect())) throw new ExportError("CONNECTION_FAILED");
+}
+
+async function authorizeUser(client) {
+  const account = await withTimeout(client.getMe());
+  if (account.className !== "User" || account.bot) throw new ExportError("USER_SESSION_REQUIRED");
+}
+
+async function resolveChannel(client, username) {
+  const entity = await withTimeout(client.getEntity(`@${username}`));
+  if (entity.className !== "Channel" || !entity.broadcast) throw new ExportError("NOT_BROADCAST_CHANNEL");
+  return entity;
 }
 
 async function collectChannel(client, channel, fromMs, toMs) {
   let stage = "resolve";
   try {
-    const entity = await withTimeout(client.getEntity(`@${channel.username}`));
-    if (entity.className !== "Channel" || !entity.broadcast) {
-      throw new ExportError("NOT_BROADCAST_CHANNEL");
-    }
+    const entity = await resolveChannel(client, channel.username);
 
     stage = "history";
     const iterator = client.iterMessages(entity, { reverse: false })[Symbol.asyncIterator]();
@@ -130,10 +156,9 @@ export async function collectTelegramPosts(sources, createClient, now = new Date
     try {
       client = createClient();
       stage = "connect";
-      if (!await withTimeout(client.connect())) throw new ExportError("CONNECTION_FAILED");
+      await connectUser(client);
       stage = "authorization";
-      const account = await withTimeout(client.getMe());
-      if (account.className !== "User" || account.bot) throw new ExportError("USER_SESSION_REQUIRED");
+      await authorizeUser(client);
 
       for (const channel of validChannels) {
         await collectChannel(client, channel, fromMs, toMs);
@@ -210,10 +235,80 @@ async function selectSources(usernames) {
   return selected;
 }
 
+function mediaOptions(media, downloadVideo) {
+  if (media?.className === "MessageMediaPhoto") {
+    const sizes = (media.photo?.sizes ?? []).filter((size) => size.w > 0 && size.h > 0);
+    if (sizes.length) return { extension: ".jpg", thumb: sizes.at(-1).type, kind: "photo" };
+  }
+  const mimeType = mediaMimeType(media);
+  const extension = downloadVideo && mimeType === "video/mp4" ? ".mp4" : DOCUMENT_EXTENSIONS.get(mimeType);
+  if (extension) {
+    const size = Number(media.document.size);
+    if (!(size > 0 && size <= MAX_DOCUMENT_BYTES)) throw new ExportError("DOCUMENT_TOO_LARGE");
+    return { extension, kind: extension === ".mp4" ? "video" : "document", mimeType };
+  }
+  if (mimeType?.startsWith("video/")) {
+    const thumbs = (media.document.thumbs ?? []).filter((size) => size.w > 0 && size.h > 0);
+    if (thumbs.length) return { extension: ".jpg", thumb: thumbs.at(-1).type, kind: "video-preview", mimeType };
+  }
+  throw new ExportError("UNSUPPORTED_MEDIA_TYPE");
+}
+
+function mediaPost(url) {
+  const match = PUBLIC_POST_URL.exec(url);
+  if (!match || !Number.isSafeInteger(Number(match[2])) || Number(match[2]) > 2 ** 31 - 1) {
+    throw new ExportError("INVALID_PUBLIC_POST_URL");
+  }
+  return { username: match[1].toLowerCase(), id: Number(match[2]) };
+}
+
+async function fetchPostMedia(urls, outputDir, downloadVideo) {
+  const posts = urls.map(mediaPost);
+  const client = clientFromEnvironment();
+  let stage = "connect";
+  let exitCode = 0;
+  try {
+    await connectUser(client);
+    stage = "authorization";
+    await authorizeUser(client);
+    const channels = new Map();
+    for (const { username, id } of posts) {
+      const post = `https://t.me/${username}/${id}`;
+      try {
+        if (!channels.has(username)) channels.set(username, await resolveChannel(client, username));
+        const [message] = await withTimeout(client.getMessages(channels.get(username), { ids: [id] }));
+        if (message?.className !== "Message" || !message.post) throw new ExportError("POST_NOT_FOUND");
+        const { extension, thumb, kind, mimeType } = mediaOptions(message.media, downloadVideo);
+        const data = await withTimeout(client.downloadMedia(message, { thumb }));
+        if (!Buffer.isBuffer(data) || data.length === 0) throw new ExportError("EMPTY_MEDIA");
+        const output = join(outputDir, `${username}_${id}${kind === "video-preview" ? "-preview" : ""}${extension}`);
+        await writeAtomically(output, data);
+        console.log(JSON.stringify({ post, output, kind, mimeType }));
+      } catch (error) {
+        console.error(JSON.stringify({ post, ...describeError("media", error) }));
+        exitCode = 1;
+      }
+    }
+  } catch (error) {
+    console.error(JSON.stringify(describeError(stage, error)));
+    exitCode = 2;
+  } finally {
+    try {
+      await withTimeout(client.destroy());
+    } catch (error) {
+      console.error(JSON.stringify(describeError("disconnect", error)));
+      exitCode = 2;
+    }
+  }
+  return exitCode;
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
       channel: { type: "string", multiple: true, default: [] },
+      media: { type: "string", multiple: true, default: [] },
+      video: { type: "boolean" },
       "output-dir": { type: "string" },
       days: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -222,8 +317,17 @@ async function main() {
 
   if (values.help) {
     console.log("Использование — pnpm events:telegram [--channel <имя>]... [--days <1–365>] [--output-dir <папка>]");
+    console.log("Вложения — pnpm events:telegram --output-dir <папка> --media <ссылка на пост> [--media <ссылка на пост>]… [--video]");
     return 0;
   }
+
+  if (values.media.length > 0) {
+    if (!values["output-dir"] || values.channel.length || values.days !== undefined) {
+      throw new ExportError("INVALID_MEDIA_ARGUMENTS");
+    }
+    return fetchPostMedia(values.media, resolve(values["output-dir"]), values.video);
+  }
+  if (values.video) throw new ExportError("INVALID_MEDIA_ARGUMENTS");
 
   const days = values.days === undefined ? DEFAULT_WINDOW_DAYS : Number(values.days);
   if (!Number.isInteger(days) || days < 1 || days > 365) throw new ExportError("INVALID_DAYS");

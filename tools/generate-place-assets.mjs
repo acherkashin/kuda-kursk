@@ -17,7 +17,7 @@ const REQUIRED_TOOLS = ["qlmanage", "sips", "cwebp"];
 
 function usage() {
   return `Usage:
-  node tools/generate-place-assets.mjs --image /path/photo.heic --id 1410 --name "Place name" [--project-root /path/project] [--map-thumbnail-size 320] [--map-thumbnail-quality 82] [--dry-run]
+  node tools/generate-place-assets.mjs --image /path/photo.heic --id 1410 --name "Place name" [--thumbnail-image /path/clean-photo.jpg] [--project-root /path/project] [--map-thumbnail-size 320] [--map-thumbnail-quality 82] [--dry-run]
 
 Required:
   --image          Local source image
@@ -25,6 +25,7 @@ Required:
   --name           Place name used in output filenames
 
 Optional:
+  --thumbnail-image  Use a separate photo for the square map marker
   --project-root   Project root containing public/. Defaults to the current directory
   --map-thumbnail-size       Centered square marker image size. Defaults to 320px
   --map-thumbnail-quality    WebP quality for the marker image. Defaults to 82
@@ -137,7 +138,7 @@ function parseArgs(argv) {
       continue;
     }
 
-    if (["--image", "--id", "--name", "--project-root", "--map-thumbnail-size", "--map-thumbnail-quality"].includes(argument)) {
+    if (["--image", "--thumbnail-image", "--id", "--name", "--project-root", "--map-thumbnail-size", "--map-thumbnail-quality"].includes(argument)) {
       if (!next || next.startsWith("--")) {
         throw new Error(`${argument} requires a value`);
       }
@@ -145,6 +146,7 @@ function parseArgs(argv) {
       const key = {
         "--id": "placeId",
         "--image": "imagePath",
+        "--thumbnail-image": "thumbnailImagePath",
         "--name": "placeName",
         "--project-root": "projectRoot",
         "--map-thumbnail-size": "mapThumbnailSize",
@@ -263,16 +265,20 @@ function mapThumbnailOptions({ mapThumbnailQuality = MAP_THUMBNAIL_QUALITY, mapT
   };
 }
 
-export async function planPlaceAssets({ imagePath, placeId, placeName, projectRoot = process.cwd() }) {
+export async function planPlaceAssets({ imagePath, thumbnailImagePath, placeId, placeName, projectRoot = process.cwd() }) {
   const sourcePath = resolve(projectRoot, requireText(imagePath, "imagePath"));
   const source = await readFile(sourcePath);
   const id = requirePlaceId(placeId);
   const slug = slugify(requireText(placeName, "placeName"));
-  const contentHash = createHash("sha256")
-    .update(`${PROCESSOR_VERSION}\0`)
-    .update(source)
-    .digest("hex")
-    .slice(0, 10);
+  const thumbnailSourcePath = thumbnailImagePath === undefined
+    ? undefined
+    : resolve(projectRoot, requireText(thumbnailImagePath, "thumbnailImagePath"));
+  const hash = createHash("sha256").update(`${PROCESSOR_VERSION}\0`);
+  if (thumbnailSourcePath) {
+    const thumbnail = await readFile(thumbnailSourcePath);
+    hash.update("separate-thumbnail\0").update(createHash("sha256").update(thumbnail).digest());
+  }
+  const contentHash = hash.update(source).digest("hex").slice(0, 10);
   const imageFileName = `${id}-image-${slug}-${contentHash}.webp`;
   const mapThumbnailFileName = `${id}-map-thumbnail-${slug}-${contentHash}.webp`;
   const imagePublicPath = `/place-images/${imageFileName}`;
@@ -283,6 +289,7 @@ export async function planPlaceAssets({ imagePath, placeId, placeName, projectRo
     imageOutputPath: resolve(projectRoot, "public", imagePublicPath.slice(1)),
     imagePublicPath,
     sourcePath,
+    ...(thumbnailSourcePath && { thumbnailSourcePath }),
     mapThumbnailOutputPath: resolve(projectRoot, "public", mapThumbnailPublicPath.slice(1)),
     mapThumbnailPublicPath
   };
@@ -376,10 +383,16 @@ export async function generatePlaceAssets(options) {
 
   try {
     const previewPath = await renderOrientedPreview(plan.sourcePath, workingDirectory);
+    let thumbnailPreviewPath = previewPath;
+    if (plan.thumbnailSourcePath) {
+      const thumbnailDirectory = join(workingDirectory, "thumbnail-source");
+      await mkdir(thumbnailDirectory);
+      thumbnailPreviewPath = await renderOrientedPreview(plan.thumbnailSourcePath, thumbnailDirectory);
+    }
     const mapThumbnailPngPath = join(workingDirectory, "map-thumbnail.png");
-    await copyFile(previewPath, mapThumbnailPngPath);
+    await copyFile(thumbnailPreviewPath, mapThumbnailPngPath);
 
-    const previewDimensions = readDimensions(previewPath);
+    const previewDimensions = readDimensions(thumbnailPreviewPath);
     const mapThumbnailCropSize = Math.min(previewDimensions.width, previewDimensions.height);
     const { mapThumbnailQuality, mapThumbnailSize } = mapThumbnailOptions(options);
     const mapThumbnailOutputSize = Math.min(mapThumbnailSize, mapThumbnailCropSize);

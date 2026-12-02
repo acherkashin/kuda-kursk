@@ -25,6 +25,7 @@ function attachmentMetadata({ type, [type]: item }) {
     ...(Number.isSafeInteger(item?.id) && { id: item.id }),
     ...(Number.isSafeInteger(item?.owner_id) && { owner_id: item.owner_id }),
     ...(typeof item?.title === "string" && { title: item.title }),
+    ...(type === "video" && typeof item?.description === "string" && { description: item.description }),
     ...(type === "link" && /^https?:\/\//i.test(item?.url) && { url: item.url }),
   };
 }

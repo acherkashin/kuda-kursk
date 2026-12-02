@@ -203,14 +203,49 @@ async function renderWorkflow(run) {
   return path;
 }
 
+async function auditWorkflow(run) {
+  const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
+  validateWorkflow(data);
+  const posts = data.sources.flatMap((source) => source.posts);
+  const hasResult = (post, kind) => post.kind === kind || (post.kind === "mixed" && post.outcomes.includes(kind));
+  const unresolved = posts.filter((post) => hasResult(post, "needs"));
+  const unreviewed = posts.filter((post) => post.evidence === "export" || !post.steps.length || hasResult(post, "unknown"));
+  const sourceErrors = data.sources.filter((source) => source.status === "error" || source.status === "partial");
+  console.log(JSON.stringify({
+    posts: posts.length,
+    cards: Object.keys(data.cards).length,
+    needs: unresolved.map(({ id, url, title }) => ({ id, url, title })),
+    unreviewed: unreviewed.map(({ id, url }) => ({ id, url })),
+    sourceErrors: sourceErrors.map(({ url, status, error }) => ({ url, status, error })),
+    platformNotes: data.run.platformNotes,
+  }, null, 2));
+  if (unreviewed.length) process.exitCode = 1;
+
+  const summary = await readFile(run + ".summary.md", "utf8").catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+  if (summary === null) return;
+  const headings = [...summary.matchAll(/^## (.+)$/gm)];
+  const expected = ["Сохранено в афише", "Требует ручного решения", "Пропуски и сбои"];
+  if (headings.length !== expected.length || expected.some((heading, index) => headings[index][1] !== heading)) {
+    throw new Error("Сводка должна содержать три секции в порядке: " + expected.join(", ") + ".");
+  }
+  const manualSection = summary.slice(headings[1].index + headings[1][0].length, headings[2].index).trim();
+  if (Boolean(manualSection) !== Boolean(unresolved.length)) {
+    throw new Error("Содержимое секции «Требует ручного решения» должно соответствовать массиву needs.");
+  }
+}
+
 try {
   const [command, arg, ...extra] = process.argv.slice(2);
   const run = arg && resolve(arg);
   if (!run || extra.length || join(inboxRoot, basename(run)) !== run || !/^run-[a-z\d]{6}$/i.test(basename(run)) ||
-      !["init", "render"].includes(command)) {
-    throw new Error("Использование — pnpm events:report init|render <папка-запуска>");
+      !["init", "render", "audit"].includes(command)) {
+    throw new Error("Использование — pnpm events:report init|render|audit <папка-запуска>");
   }
-  console.log(await (command === "init" ? initWorkflow(run) : renderWorkflow(run)));
+  if (command === "audit") await auditWorkflow(run);
+  else console.log(await (command === "init" ? initWorkflow(run) : renderWorkflow(run)));
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

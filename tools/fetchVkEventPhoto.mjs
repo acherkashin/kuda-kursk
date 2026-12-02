@@ -9,7 +9,7 @@ const imageExtensions = new Map([
   ["image/jpeg", ".jpg"], ["image/png", ".png"], ["image/webp", ".webp"],
   ["image/gif", ".gif"], ["image/avif", ".avif"],
 ]);
-const retryWithSmaller = new Set(["TIMEOUT", "REQUEST_FAILED", "HTTP_404"]);
+const retryWithSmaller = new Set(["TIMEOUT", "REQUEST_FAILED", "HTTP_403", "HTTP_404"]);
 
 function getPhotoReference(photo) {
   if (!Number.isSafeInteger(photo?.owner_id) || !Number.isSafeInteger(photo?.id)) return null;
@@ -73,12 +73,21 @@ async function downloadPhoto(photo) {
   const variants = photoVariants(photo);
   const preferred = variants.find((variant) => variant.edge <= 1280) ?? variants.at(-1);
   if (!preferred) throw new ExportError("PHOTO_URL_UNAVAILABLE");
-  try {
-    return await fetchPublic(preferred.url, readPhoto, { attempts: 1, timeoutMs: 24_000 });
-  } catch (error) {
-    const smaller = variants.find((variant) => variant.url !== preferred.url && variant.edge <= 640 && variant.edge < preferred.edge);
-    if (!smaller || !retryWithSmaller.has(error.message)) throw error;
-    return fetchPublic(smaller.url, readPhoto, { attempts: 1, timeoutMs: 16_000 });
+  const candidates = [{ ...preferred, timeoutMs: 24_000 }];
+  for (const [edge, timeoutMs] of [[640, 16_000], [420, 10_000]]) {
+    const previous = candidates.at(-1);
+    const smaller = variants.find((variant) => variant.edge <= edge && variant.edge < previous.edge && variant.url !== previous.url);
+    if (smaller) candidates.push({ ...smaller, timeoutMs });
+  }
+  for (const [index, { url, timeoutMs }] of candidates.entries()) {
+    try {
+      return await fetchPublic(url, readPhoto, { attempts: 1, timeoutMs });
+    } catch (error) {
+      if (index === candidates.length - 1 || !retryWithSmaller.has(error.message)) {
+        if (error instanceof ExportError) error.imageUrl = preferred.url;
+        throw error;
+      }
+    }
   }
 }
 
@@ -112,6 +121,6 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.error(JSON.stringify({ stage: "photo", code: error instanceof ExportError ? error.message : "PHOTO_EXPORT_FAILED" }));
+  console.error(JSON.stringify({ stage: "photo", code: error instanceof ExportError ? error.message : "PHOTO_EXPORT_FAILED", imageUrl: error?.imageUrl }));
   process.exitCode = 1;
 }

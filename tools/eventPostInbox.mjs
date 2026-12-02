@@ -34,6 +34,14 @@ async function finishEventInbox(path) {
     throw new Error("Перед завершением сохраните итоговую сводку рядом с папкой запуска.");
   }
 
+  const audit = spawnSync(process.execPath, ["tools/eventWorkflowReport.mjs", "audit", run], {
+    cwd: projectRoot, encoding: "utf8",
+  });
+  if (audit.status !== 0) {
+    if (audit.stderr?.trim()) console.error(audit.stderr.trim());
+    throw new Error("Разбор постов не завершён. Выполните pnpm events:report audit для списка.");
+  }
+
   const check = spawnSync("pnpm", ["events:check"], { cwd: projectRoot, stdio: "inherit" });
   if (check.status !== 0) throw new Error("Проверка афиши завершилась с ошибкой.");
   await rm(run, { recursive: true });
@@ -60,10 +68,11 @@ function publishedText(value) {
   return `${fence}text\n${text}\n${fence}`;
 }
 
-function formatAttachment({ type, id, owner_id: ownerId, title, url }) {
+function formatAttachment({ type, id, owner_id: ownerId, title, description, url }) {
   let label = plainLine(type);
   if (Number.isSafeInteger(id) && Number.isSafeInteger(ownerId)) label += ` ${type}${ownerId}_${id}`;
   if (title) label += ` · ${plainLine(title)}`;
+  if (description?.trim()) label += ` · ${plainLine(description)}`;
   const link = publicLink(url);
   return link ? `${label} · ${link}` : label;
 }
@@ -74,6 +83,7 @@ function formatPublication(post, heading) {
     `- Дата публикации — ${post.published_at} (UTC)`,
   ];
   if (post.media_type) fields.push(`- Тип вложения — ${plainLine(post.media_type)}`);
+  if (post.media_mime_type) fields.push(`- Формат вложения — ${plainLine(post.media_mime_type)}`);
   if (post.grouped_id) fields.push(`- Альбом — ${plainLine(post.grouped_id)}`);
   for (const attachment of post.attachments ?? []) fields.push(`- Вложение — ${formatAttachment(attachment)}`);
   for (const link of (post.links ?? []).map(publicLink).filter(Boolean)) fields.push(`- Ссылка из публикации — ${link}`);
