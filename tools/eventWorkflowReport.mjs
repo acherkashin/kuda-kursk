@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { access, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getMoscowDate, hasUpcomingEventDate, validateEventDates } from "../src/domain/events.ts";
+import { readEventRecords } from "./eventContent.ts";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 const inboxRoot = resolve(projectRoot, "output/events-inbox");
@@ -43,13 +45,15 @@ function readPost(markdown, filename, platform, id, source) {
   const text = [...markdown.matchAll(publicationFence)]
     .map(([, , body]) => body.trim()).find((body) => body && body !== "Публикация без текста.");
   const preview = (text ?? "").replace(/\s+/g, " ");
+  const links = [...new Set(readFields(metadata, "Ссылка из публикации"))]
+    .filter((link) => normalizeUrl(link) !== normalizeUrl(source.url));
   return {
     id, number, path: platform + "/posts/" + filename, source: source.id,
     url: urls[0], date: localDateTime.format(new Date(stamp)),
     album: readFields(metadata, "Альбом")[0] ?? null,
     media: [...readFields(metadata, "Тип вложения"), ...readFields(metadata, "Вложение")]
       .map((entry) => entry.split(" ")[0]).map((entry) => mediaLabels[entry] ?? entry),
-    reposts: urls.slice(1), excerpt: preview.length > 145 ? preview.slice(0, 144) + "…" : preview,
+    links, reposts: urls.slice(1), excerpt: preview.length > 145 ? preview.slice(0, 144) + "…" : preview,
     hasText: Boolean(text), evidence: "export", kind: "unknown", title: text ? "Пост с текстом" : "Пост без текста",
     line: "Сохранён в выгрузке", steps: [], cards: [],
   };
@@ -105,6 +109,20 @@ async function initWorkflow(run) {
     for (const [, url, , count] of statuses) {
       if (entries.get(normalizeUrl(url)).count !== Number(count)) {
         platformNotes[platform].push("Число файлов отличается от сводки: " + url);
+      }
+    }
+  }
+  for (const source of sources) {
+    const albums = new Map();
+    for (const post of source.posts) {
+      if (!post.album) continue;
+      if (!albums.has(post.album)) albums.set(post.album, []);
+      albums.get(post.album).push(post);
+    }
+    for (const posts of albums.values()) {
+      const captions = posts.filter((post) => post.hasText).map((post) => post.id);
+      for (const post of posts) {
+        if (!post.hasText && captions.length > 0) post.albumCaptions = captions;
       }
     }
   }
@@ -242,14 +260,50 @@ async function auditWorkflow(run) {
   }
 }
 
+async function verifyMapCards(run, targetRoot) {
+  const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
+  validateWorkflow(data);
+  const records = await readEventRecords(targetRoot);
+  const features = new Map(records.map(({ feature }) => [feature.id, feature]));
+  const today = getMoscowDate();
+  const missing = [];
+  const mismatched = [];
+  const expired = [];
+  const withoutCover = [];
+  const cards = Object.entries(data.cards);
+  for (const [id, card] of cards) {
+    const feature = features.get(id);
+    if (!feature) {
+      missing.push(id);
+      continue;
+    }
+
+    const { balloonContent, event, links } = feature.properties;
+    const hasCover = Boolean(balloonContent.image && balloonContent.mapThumbnail);
+    if (!hasCover) withoutCover.push(id);
+    if (balloonContent.name !== card.title || balloonContent.address !== card.address ||
+        links[0].url !== card.announcement ||
+        hasCover !== (card.cover.treatment !== "missing") ||
+        JSON.stringify(event.dates) !== JSON.stringify(validateEventDates(card.dates))) {
+      mismatched.push(id);
+    }
+    if (!hasUpcomingEventDate(event.dates, today)) expired.push(id);
+  }
+  const visible = cards.length - missing.length - expired.length;
+  console.log(JSON.stringify({ targetRoot, today, expected: cards.length, visible, missing, mismatched, expired, withoutCover }, null, 2));
+  if (missing.length || mismatched.length || expired.length) process.exitCode = 1;
+}
+
 try {
   const [command, arg, ...extra] = process.argv.slice(2);
   const run = arg && resolve(arg);
-  if (!run || extra.length || join(inboxRoot, basename(run)) !== run || !/^run-[a-z\d]{6}$/i.test(basename(run)) ||
-      !["init", "render", "audit"].includes(command)) {
-    throw new Error("Использование — pnpm events:report init|render|audit <папка-запуска>");
+  if (!run || extra.length !== (command === "verify" ? 1 : 0) ||
+      join(inboxRoot, basename(run)) !== run || !/^run-[a-z\d]{6}$/i.test(basename(run)) ||
+      !["init", "render", "audit", "verify"].includes(command)) {
+    throw new Error("Использование — pnpm events:report init|render|audit <папка-запуска> или verify <папка-запуска> <корень-карты>");
   }
   if (command === "audit") await auditWorkflow(run);
+  else if (command === "verify") await verifyMapCards(run, resolve(extra[0]));
   else console.log(await (command === "init" ? initWorkflow(run) : renderWorkflow(run)));
 } catch (error) {
   console.error(error.message);

@@ -17,7 +17,7 @@ const REQUIRED_TOOLS = ["qlmanage", "sips", "cwebp"];
 
 function usage() {
   return `Usage:
-  node tools/generate-place-assets.mjs --image /path/photo.heic --id 1410 --name "Place name" [--thumbnail-image /path/clean-photo.jpg] [--project-root /path/project] [--map-thumbnail-size 320] [--map-thumbnail-quality 82] [--dry-run]
+  node tools/generate-place-assets.mjs --image /path/photo.heic --id 1410 --name "Place name" [--thumbnail-image /path/clean-photo.jpg] [--project-root /path/project] [--map-thumbnail-size 320] [--map-thumbnail-quality 82] [--dry-run] [--json]
 
 Required:
   --image          Local source image
@@ -30,6 +30,7 @@ Optional:
   --map-thumbnail-size       Centered square marker image size. Defaults to 320px
   --map-thumbnail-quality    WebP quality for the marker image. Defaults to 82
   --dry-run        Print planned WebP paths without writing files
+  --json           Print image and mapThumbnail fields for content metadata
   --help, -h       Show this help`;
 }
 
@@ -130,6 +131,11 @@ function parseArgs(argv) {
 
     if (argument === "--dry-run") {
       args.dryRun = true;
+      continue;
+    }
+
+    if (argument === "--json") {
+      args.json = true;
       continue;
     }
 
@@ -440,7 +446,11 @@ async function main() {
 
   assertImageTools();
   const result = await generatePlaceAssets(args);
-  printSummary(result, args.dryRun);
+  if (args.json) {
+    console.log(JSON.stringify({ image: result.imagePublicPath, mapThumbnail: result.mapThumbnailPublicPath }));
+  } else {
+    printSummary(result, args.dryRun);
+  }
 }
 
 const isDirectExecution = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
