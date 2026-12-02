@@ -132,7 +132,8 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
     }
 
     const announcement = requireHttpsUrl(metadata.announcement, "announcement");
-    requireHttpsUrl(metadata.coverSource, "coverSource");
+    const hasCover = metadata.image !== undefined || metadata.mapThumbnail !== undefined;
+    if (hasCover || metadata.coverSource !== undefined) requireHttpsUrl(metadata.coverSource, "coverSource");
     if (metadata.coverReference !== undefined) {
       const reference = requireText(metadata.coverReference, "coverReference");
       if (reference.startsWith("/place-images/")) {
@@ -145,9 +146,9 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
     requireHttpsUrl(metadata.locationSource, "locationSource");
     const dates = validateEventDates(metadata.dates);
     const participation = validateEventParticipation(metadata.price, metadata.booking);
-    const image = requireEventAsset(metadata.image, "place-images", id, "image");
-    const mapThumbnail = requireEventAsset(metadata.mapThumbnail, "place-map-thumbnails", id, "map-thumbnail");
-    const assets = [image, mapThumbnail].map((asset) => join(root, "public", asset.slice(1)));
+    const image = hasCover ? requireEventAsset(metadata.image, "place-images", id, "image") : "";
+    const mapThumbnail = hasCover ? requireEventAsset(metadata.mapThumbnail, "place-map-thumbnails", id, "map-thumbnail") : "";
+    const assets = hasCover ? [image, mapThumbnail].map((asset) => join(root, "public", asset.slice(1))) : [];
     await Promise.all(assets.map((asset) => access(asset)));
 
     return {

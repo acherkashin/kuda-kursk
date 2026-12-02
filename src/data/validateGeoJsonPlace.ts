@@ -54,18 +54,19 @@ function validateCoordinates(value: unknown, isEvent: boolean): Coordinates {
   return [longitude, latitude];
 }
 
-function validateBalloonContent(value: unknown): BalloonContent {
+function validateBalloonContent(value: unknown, isEvent: boolean): BalloonContent {
   if (!isObject(value)) {
     throw new Error("Place properties.balloonContent is required");
   }
 
+  const hasNoEventCover = isEvent && value.image === "" && value.mapThumbnail === "";
   return {
     ...value,
     name: requireString(value.name, "name"),
     description: requireString(value.description, "description"),
     address: requireString(value.address, "address"),
-    image: requireString(value.image, "image"),
-    mapThumbnail: requireString(value.mapThumbnail, "mapThumbnail")
+    image: hasNoEventCover ? "" : requireString(value.image, "image"),
+    mapThumbnail: hasNoEventCover ? "" : requireString(value.mapThumbnail, "mapThumbnail")
   };
 }
 
@@ -130,7 +131,7 @@ export function validateGeoJsonPlace(value: unknown): PlaceFeature {
     properties: {
       ...value.properties,
       id: value.properties.id,
-      balloonContent: validateBalloonContent(value.properties.balloonContent),
+      balloonContent: validateBalloonContent(value.properties.balloonContent, eventDetails !== undefined),
       ...(eventDetails !== undefined ? { event: eventDetails } : {}),
       ...(categories !== undefined ? { categories } : {})
     }

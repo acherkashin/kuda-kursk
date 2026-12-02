@@ -425,6 +425,30 @@ export const EventWithoutPrice: Story = {
   }
 };
 
+export const EventWithoutCover: Story = {
+  args: {
+    place: {
+      ...placeWithLandscapePhoto,
+      properties: {
+        ...placeWithLandscapePhoto.properties,
+        event: {
+          dates: [{ date: "2026-12-19", time: "15:00" }],
+          price: null,
+          booking: null
+        },
+        balloonContent: {
+          image: "",
+          mapThumbnail: "",
+          name: "Прогулка по старому Курску",
+          description: "Гид покажет сохранившиеся усадьбы и расскажет об истории улицы.",
+          address: "Курск, улица Горького"
+        },
+        links: [{ kind: "details", label: "Открыть анонс", url: "https://example.com/announcement" }]
+      }
+    }
+  }
+};
+
 export const EventWithoutParticipationDetails: Story = {
   args: {
     place: {

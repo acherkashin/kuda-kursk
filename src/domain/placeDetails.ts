@@ -26,7 +26,7 @@ export function buildPlaceDetails(place: PlaceFeature): PlaceDetailsViewModel {
   const [longitude, latitude] = place.geometry.coordinates;
   const photos = [...(content.images ?? [])].sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
 
-  if (photos.length === 0) {
+  if (photos.length === 0 && content.image.trim()) {
     photos.push({ src: content.image, order: 0 });
   }
 

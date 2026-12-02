@@ -119,8 +119,8 @@ async function initWorkflow(run) {
   return path;
 }
 
-const origins = new Set(["map-place", "event-card", "announcement"]);
-const treatments = new Set(["reused", "converted", "redesigned"]);
+const origins = new Set(["map-place", "event-card", "announcement", "brief"]);
+const treatments = new Set(["reused", "converted", "redesigned", "generated"]);
 const outcomes = new Set(["added", "updated", "restored"]);
 const results = new Set(["mixed", "added", "updated", "restored", "needs", "related", "skip", "unknown"]);
 const evidence = new Set(["run", "archive", "export"]);
@@ -164,11 +164,16 @@ function validateWorkflow(data) {
   }
   for (const [id, card] of Object.entries(data.cards)) {
     if (!/^event-[a-z\d]+(?:-[a-z\d]+)*$/.test(id) || !linkedCards.has(id) ||
-        !outcomes.has(card.outcome) || !Array.isArray(card.dates) ||
-        !origins.has(card.cover?.origin) || !treatments.has(card.cover?.treatment) ||
-        typeof card.cover.reference !== "string" || !card.cover.reference.trim() ||
-        typeof card.cover.note !== "string" || !card.cover.note.trim()) {
-      throw new Error("У карточки должна быть связь с постом, результат и происхождение обложки: " + id);
+        !outcomes.has(card.outcome) || !Array.isArray(card.dates)) {
+      throw new Error("У карточки должны быть связь с постом, даты и результат: " + id);
+    }
+    const { origin, treatment, reference, note } = card.cover ?? {};
+    const hasReference = typeof reference === "string" && reference.trim() !== "";
+    const validCover = treatment === "missing"
+      ? origin === undefined && (reference === undefined || hasReference)
+      : origins.has(origin) && treatments.has(treatment) && hasReference;
+    if (!validCover || typeof note !== "string" || !note.trim()) {
+      throw new Error("Укажите происхождение обложки или причину её отсутствия: " + id);
     }
   }
 }

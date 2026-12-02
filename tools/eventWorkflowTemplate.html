@@ -145,8 +145,8 @@ const reportDate = new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'U
   .format(new Date(data.run.date+'T00:00:00Z'));
 const stageNotes = data.run.notes ?? {};
 const platformNotes = data.run.platformNotes ?? {};
-const coverOrigins = {'map-place':'Известное место на карте','event-card':'Существующая карточка события',announcement:'Изображение анонса'};
-const coverTreatments = {reused:'Использована готовая обложка',converted:'Подготовлены WebP и миниатюра',redesigned:'Обложка переоформлена'};
+const coverOrigins = {'map-place':'Известное место на карте','event-card':'Существующая карточка события',announcement:'Изображение анонса',brief:'Описание мероприятия'};
+const coverTreatments = {reused:'Использована готовая обложка',converted:'Подготовлены WebP и миниатюра',redesigned:'Обложка переоформлена',generated:'Сгенерирована иллюстрация',missing:'Карточка сохранена без обложки'};
 function platformStage(platform,title,method) {
   const sources=data.sources.filter(source=>source.platform===platform);
   const posts=sources.reduce((sum,source)=>sum+source.posts.length,0);
@@ -275,11 +275,13 @@ function inspectPost(post) {
     entry.append(' · ');
     link(entry,'Markdown','../../content/events/'+cardId+'.md');
     if (card.cover) {
-      append(entry,'p',coverOrigins[card.cover.origin]+' · '+coverTreatments[card.cover.treatment],'secondary');
+      append(entry,'p',[coverOrigins[card.cover.origin],coverTreatments[card.cover.treatment]].filter(Boolean).join(' · '),'secondary');
       append(entry,'p',card.cover.note,'secondary');
       const reference=card.cover.reference;
-      const href=reference.startsWith('/place-images/')?'../../public'+reference:reference;
-      link(entry,'Референс обложки',href);
+      if (reference) {
+        const href=reference.startsWith('/place-images/')?'../../public'+reference:reference;
+        link(entry,'Референс обложки',href);
+      }
     }
   }
   append(inspector,'p',post.path,'secondary');
