@@ -10,14 +10,14 @@ import { MapFallback } from "../components/map/MapFallback";
 import type { MapFitBoundsRequest } from "../components/map/KurskMap";
 import { MapTopControls } from "../components/map/MapTopControls";
 import { EventGroupPanel } from "../components/map/EventGroupPanel";
-import { eventMarkerKey, eventMarkerLabel, groupEventMarkers } from "../domain/eventMarkers";
+import { eventMarkerKey, eventMarkerLabel, formatBadgeDate, groupEventMarkers } from "../domain/eventMarkers";
 import { PublicMapFallback } from "../components/map/PublicMapFallback";
 import { PwaInstallNotice } from "../components/pwa/PwaInstallNotice";
 import { ANALYTICS_CONSENT_UI_ENABLED, isAnalyticsSessionOptOutActive } from "../config/analytics";
 import { loadPlaces } from "../data/loadPlaces";
 import type { AnalyticsConsent as AnalyticsConsentRecord } from "../domain/analyticsEvents";
 import type { PwaInstallAnalyticsSource } from "../domain/analyticsEvents";
-import { isEventCategorySlug } from "../domain/events";
+import { isEventCategorySlug, isEventDate, occursOnEventDate } from "../domain/events";
 import { EVENTS_MAP_SLUG, findMapBySlug, getMapPageTitle, mainMap } from "../domain/mapCatalog";
 import { formatMapZoom, MAP_ZOOM_SEARCH_PARAM, parseMapZoom } from "../domain/mapUrlState";
 import {
@@ -77,7 +77,10 @@ export function App() {
   const currentLoad = mapLoad && mapLoad.slug === currentMap?.slug ? mapLoad : null;
   const loadState = currentLoad ? "error" in currentLoad ? "error" : "ready" : "loading";
   const places = currentLoad && "places" in currentLoad ? currentLoad.places : EMPTY_PLACES;
-  const basePlaces = useUpcomingEvents(places, isEventsMap);
+  const { upcoming: basePlaces, today } = useUpcomingEvents(places, isEventsMap);
+  const dateParam = searchParams.get("date");
+  const selectedDate = isEventsMap && isEventDate(dateParam) && dateParam >= today ? dateParam : null;
+  const datePlaces = useMemo(() => selectedDate ? basePlaces.filter((place) => place.properties.event && occursOnEventDate(place.properties.event.dates, selectedDate)) : basePlaces, [basePlaces, selectedDate]);
   const availableCategories = useMemo(() => getAvailablePlaceCategories(basePlaces), [basePlaces]);
   const parsedCategory = parsePlaceCategory(searchParams.get(PLACE_CATEGORY_SEARCH_PARAM));
   const activeCategory =
@@ -85,20 +88,20 @@ export function App() {
       ? parsedCategory
       : null;
   const categoryPlaces = useMemo(
-    () => filterPlacesByCategory(basePlaces, activeCategory),
-    [activeCategory, basePlaces]
+    () => filterPlacesByCategory(datePlaces, activeCategory),
+    [activeCategory, datePlaces]
   );
-  const placeById = useMemo(() => new Map(basePlaces.map((place) => [getPlaceId(place), place])), [basePlaces]);
+  const placeById = useMemo(() => new Map(datePlaces.map((place) => [getPlaceId(place), place])), [datePlaces]);
   const selectedPlaceId = searchParams.get("place")?.trim() ?? "";
   const mapZoom = parseMapZoom(searchParams.get(MAP_ZOOM_SEARCH_PARAM)) ?? undefined;
   const visiblePlaces = useMemo(() => searchPlaces(categoryPlaces, query), [categoryPlaces, query]);
   const eventGroups = useMemo(() => isEventsMap ? groupEventMarkers(visiblePlaces) : [], [isEventsMap, visiblePlaces]);
   const mapPlaces = useMemo(() => isEventsMap ? eventGroups.map((group) => ({
-    ...group[0]!, properties: { ...group[0]!.properties, eventMarkerLabel: eventMarkerLabel(group), eventGroupCount: group.length }
-  })) : visiblePlaces, [eventGroups, isEventsMap, visiblePlaces]);
+    ...group[0]!, properties: { ...group[0]!.properties, eventMarkerLabel: selectedDate ? formatBadgeDate(selectedDate) : eventMarkerLabel(group), eventGroupCount: group.length }
+  })) : visiblePlaces, [eventGroups, isEventsMap, selectedDate, visiblePlaces]);
   const activeEventGroup = eventGroups.find((group) => group[0] && eventMarkerKey(group[0]) === activeEventGroupKey);
   const hasActiveSearch = query.trim().length > 0;
-  const isFiltered = hasActiveSearch || activeCategory !== null;
+  const isFiltered = hasActiveSearch || activeCategory !== null || selectedDate !== null;
   const hasActivePlace = activePlace !== null || !!activeEventGroup;
   const hasAnalyticsNotice =
     !hasActivePlace && !isAboutOpen && ANALYTICS_CONSENT_UI_ENABLED && !analyticsConsent;
@@ -131,6 +134,12 @@ export function App() {
     },
     [setSearchParams]
   );
+
+  useEffect(() => {
+    if (isEventsMap && dateParam !== null && !selectedDate) {
+      updateSearchParams((params) => params.delete("date"), { replace: true });
+    }
+  }, [dateParam, isEventsMap, selectedDate, updateSearchParams]);
 
   const resetSearch = useCallback(() => {
     setQuery("");
@@ -173,6 +182,19 @@ export function App() {
     resetSearch();
   }, [currentMap?.slug, resetSearch]);
 
+  const dateFitKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isEventsMap || loadState !== "ready") { dateFitKeyRef.current = null; return; }
+    const key = selectedDate ?? "all";
+    if (dateFitKeyRef.current === key) return;
+    const initial = dateFitKeyRef.current === null;
+    dateFitKeyRef.current = key;
+    if (!initial || selectedDate) {
+      setActiveEventGroupKey(null);
+      requestPlacesFit(visiblePlaces);
+    }
+  }, [isEventsMap, loadState, requestPlacesFit, selectedDate, visiblePlaces]);
+
   useEffect(() => {
     if (loadState !== "ready" || !currentMap || (!activeCategory && !isEventsMap)) {
       return;
@@ -186,10 +208,10 @@ export function App() {
 
     handledAutomaticFitKeyRef.current = automaticFitKey;
 
-    if (mapZoom === undefined && !selectedPlaceId) {
+    if (!selectedDate && mapZoom === undefined && !selectedPlaceId) {
       requestPlacesFit(categoryPlaces);
     }
-  }, [activeCategory, categoryPlaces, currentMap, isEventsMap, loadState, mapZoom, requestPlacesFit, selectedPlaceId]);
+  }, [activeCategory, categoryPlaces, currentMap, isEventsMap, loadState, mapZoom, requestPlacesFit, selectedDate, selectedPlaceId]);
 
   useEffect(() => {
     if (loadState !== "ready" || !currentMap) {
@@ -360,7 +382,7 @@ export function App() {
 
       if (nextCategory) {
         handledAutomaticFitKeyRef.current = currentMap ? `${currentMap.slug}:${nextCategory}` : null;
-        requestPlacesFit(filterPlacesByCategory(basePlaces, nextCategory));
+        requestPlacesFit(filterPlacesByCategory(datePlaces, nextCategory));
       }
 
       if (activePlace && nextCategory && !activePlace.properties.categories?.includes(nextCategory)) {
@@ -379,8 +401,18 @@ export function App() {
         }
       });
     },
-    [activeCategory, activePlace, analytics, basePlaces, currentMap, isEventsMap, requestPlacesFit, updateSearchParams]
+    [activeCategory, activePlace, analytics, datePlaces, currentMap, isEventsMap, requestPlacesFit, updateSearchParams]
   );
+
+  const handleDateChange = useCallback((date: string | null) => {
+    if (date && (!isEventDate(date) || date < today)) return;
+    analytics.track({ name: "events_date_filter_changed", params: { action: date ? "selected" : "cleared" } });
+    setActiveEventGroupKey(null);
+    updateSearchParams((params) => {
+      if (date) params.set("date", date); else params.delete("date");
+      if (activePlace?.properties.event && date && !occursOnEventDate(activePlace.properties.event.dates, date)) params.delete("place");
+    });
+  }, [activePlace, analytics, today, updateSearchParams]);
 
   const handleAboutOpen = useCallback(() => {
     updateSearchParams((nextSearchParams) => {
@@ -492,6 +524,9 @@ export function App() {
         <>
           <MapTopControls
             activeCategory={activeCategory}
+            selectedDate={selectedDate}
+            today={today}
+            onDateChange={handleDateChange}
             categories={availableCategories}
             title={showMapNavigation ? mainMap.title : currentMap.title}
             subtitle={currentMap.description}
@@ -514,6 +549,9 @@ export function App() {
                 total={basePlaces.length}
                 isFiltered={isFiltered}
                 isEventsMap={isEventsMap}
+                hasDateFilter={!!selectedDate}
+                hasOtherFilters={hasActiveSearch || !!activeCategory}
+                onDateReset={() => handleDateChange(null)}
               />
             </div>
           ) : null}

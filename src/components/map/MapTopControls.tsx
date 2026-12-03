@@ -4,6 +4,7 @@ import { EVENTS_MAP_SLUG } from "../../domain/mapCatalog";
 import { IconButton } from "../ui/IconButton";
 import { SegmentedNav } from "../ui/SegmentedNav";
 import { CategoryFilter, type CategoryFilterItem } from "../filters/CategoryFilter";
+import { EventDateFilter } from "../filters/EventDateFilter";
 import { SearchBox } from "../filters/SearchBox";
 import { MapLogo } from "./MapLogo";
 
@@ -30,6 +31,9 @@ type MapTopControlsProps = {
   categories: readonly CategoryFilterItem[];
   activeCategory: string | null;
   onCategorySelect: (slug: string) => void;
+  selectedDate?: string | null;
+  today?: string;
+  onDateChange?: (date: string | null) => void;
 };
 
 function getIsMobileViewport() {
@@ -155,6 +159,9 @@ export function MapTopControls({
   onAboutOpen,
   onBackToMain,
   onCategorySelect,
+  onDateChange,
+  selectedDate = null,
+  today,
   onMapNavigate,
   onQueryChange,
   onQueryReset,
@@ -270,13 +277,16 @@ export function MapTopControls({
             </section>
           </div>
         )}
-        <div className={showMapNavigation ? "mt-0.5" : undefined}>
+        <div className={`flex items-center gap-1 ${showMapNavigation ? "mt-0.5" : ""}`}>
+          <div className={isEventsMap ? "min-w-0 flex-1" : "min-w-0"}>
           <CategoryFilter
             activeCategory={activeCategory}
             categories={categories}
             isEventsMap={isEventsMap}
             onCategorySelect={onCategorySelect}
           />
+          </div>
+          {isEventsMap && today && onDateChange ? <EventDateFilter value={selectedDate} today={today} isMobile={isMobile} onChange={onDateChange} /> : null}
         </div>
       </div>
     </div>

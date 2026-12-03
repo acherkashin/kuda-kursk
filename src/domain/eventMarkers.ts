@@ -5,7 +5,7 @@ import { normalizeSearchText } from "./search";
 const shortDate = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Moscow" });
 const badgeDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "Europe/Moscow" });
 
-function formatBadgeDate(date: string): string {
+export function formatBadgeDate(date: string): string {
   return badgeDate.format(new Date(`${date}T12:00:00+03:00`)).replace(/\.$/u, "");
 }
 

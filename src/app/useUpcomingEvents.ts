@@ -29,10 +29,11 @@ export function useUpcomingEvents(places: PlaceFeature[], enabled: boolean) {
     };
   }, [enabled]);
 
-  return useMemo(
+  const upcoming = useMemo(
     () => enabled ? places.filter(({ properties }) =>
       properties.event && hasUpcomingEventDate(properties.event.dates, today)
     ) : places,
     [enabled, places, today]
   );
+  return { upcoming, today };
 }
