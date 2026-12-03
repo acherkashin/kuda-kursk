@@ -1,5 +1,5 @@
 ---
-title: "«Сначала почувствуй. Потом попробуй» в SEI"
+title: "Парфюм и коктейли"
 category: "restaurant"
 venue: "SEI"
 dates: [{"date":"2026-12-04","time":"19:00"}]
