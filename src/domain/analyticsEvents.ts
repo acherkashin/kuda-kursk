@@ -18,6 +18,7 @@ export type AnalyticsEvent =
   | { name: "route_opened"; params: { placeId: string | number; provider: "yandex" | "2gis" | "google" } }
   | { name: "external_link_clicked"; params: { placeId: string | number; kind: string } }
   | { name: "community_map_opened"; params: { slug: string; placeCount: number; linkOnlyCount: number } }
+  | { name: "map_mode_places_selected" | "map_mode_events_selected" | "event_marker_selected"; params?: never }
   | { name: "events_map_opened"; params: { eventCount: number } }
   | { name: "events_category_selected"; params: { category: EventCategorySlug | "all" } }
   | { name: "event_location_opened"; params: { eventCount: number } }

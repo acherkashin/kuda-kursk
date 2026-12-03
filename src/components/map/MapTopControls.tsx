@@ -24,6 +24,7 @@ type MapTopControlsProps = {
   onBackToMain?: (() => void) | undefined;
   isEventsMap?: boolean | undefined;
   showMapNavigation?: boolean;
+  onMapNavigate?: (to: string) => void;
   onAboutOpen: () => void;
   isAboutOpen?: boolean;
   categories: readonly CategoryFilterItem[];
@@ -154,6 +155,7 @@ export function MapTopControls({
   onAboutOpen,
   onBackToMain,
   onCategorySelect,
+  onMapNavigate,
   onQueryChange,
   onQueryReset,
   query,
@@ -203,7 +205,7 @@ export function MapTopControls({
         {showMapNavigation ? (
           <header className="grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-2 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-rest)] @max-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[701px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[701px]:gap-1 max-[701px]:p-1">
             <MapLogo logoSrc={logo} title={title} subtitle={subtitle} variant="header" />
-            <SegmentedNav label="Разделы карты" items={mapNavigationItems} />
+            <SegmentedNav label="Разделы карты" items={mapNavigationItems} onNavigate={onMapNavigate} />
             <BrandActions
               isAboutOpen={isAboutOpen}
               onAboutOpen={onAboutOpen}

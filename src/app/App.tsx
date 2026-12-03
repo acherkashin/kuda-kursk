@@ -266,6 +266,17 @@ export function App() {
     [analytics]
   );
 
+  const handleMapNavigate = useCallback((to: string) => {
+    const opensEventsMap = to === `/maps/${EVENTS_MAP_SLUG}`;
+    if (opensEventsMap === isEventsMap) {
+      return;
+    }
+
+    analytics.track({
+      name: opensEventsMap ? "map_mode_events_selected" : "map_mode_places_selected"
+    });
+  }, [analytics, isEventsMap]);
+
   const handlePlaceSelect = useCallback(
     (place: PlaceFeature, source: "map") => {
       setActiveEventGroupKey(null);
@@ -283,6 +294,10 @@ export function App() {
   );
 
   const handleMapMarkerSelect = useCallback((place: PlaceFeature) => {
+    if (place.properties.event) {
+      analytics.track({ name: "event_marker_selected" });
+    }
+
     const group = eventGroups.find((items) => items[0]?.id === place.id);
     if (group && group.length > 1) {
       setActivePlace(null);
@@ -489,6 +504,7 @@ export function App() {
             onQueryReset={() => handleQueryChange("")}
             onBackToMain={showMapNavigation ? undefined : handleBackToMain}
             showMapNavigation={showMapNavigation}
+            onMapNavigate={handleMapNavigate}
             onCategorySelect={handleCategorySelect}
           />
           {loadState === "ready" ? (
