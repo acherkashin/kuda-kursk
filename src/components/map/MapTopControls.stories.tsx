@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
-import { MemoryRouter, useLocation } from "react-router";
+import { matchPath, MemoryRouter, useLocation } from "react-router";
 import { eventCategories } from "../../domain/events";
 import { EVENTS_MAP_SLUG, mainMap } from "../../domain/mapCatalog";
 import { MapTopControls } from "./MapTopControls";
@@ -11,7 +11,7 @@ const mobileViewport = { viewport: { value: "mobile1", isRotated: false } };
 
 function MapNavigationPreview(args: ComponentProps<typeof MapTopControls>) {
   const { pathname } = useLocation();
-  const isEventsMap = pathname === `/maps/${EVENTS_MAP_SLUG}`;
+  const isEventsMap = Boolean(matchPath(`/maps/${EVENTS_MAP_SLUG}`, pathname));
 
   return (
     <MapTopControls
@@ -29,11 +29,15 @@ const meta = {
   component: MapTopControls,
   parameters: { layout: "fullscreen" },
   decorators: [
-    (Story, { args }) => (
-      <MemoryRouter initialEntries={[args.isEventsMap ? `/maps/${EVENTS_MAP_SLUG}` : "/maps/main"]}>
-        <Story />
-      </MemoryRouter>
-    )
+    (Story, { args, parameters }) => {
+      const defaultPath = args.isEventsMap ? `/maps/${EVENTS_MAP_SLUG}` : "/maps/main";
+
+      return (
+        <MemoryRouter initialEntries={[parameters.mapPath ?? defaultPath]}>
+          <Story />
+        </MemoryRouter>
+      );
+    }
   ],
   render: (args) => <MapNavigationPreview {...args} />,
   args: {
@@ -64,6 +68,11 @@ export const EventsMap = {
     isEventsMap: true
   }
 } satisfies Story;
+
+export const EventsMapFromDirectLink: Story = {
+  args: EventsMap.args,
+  parameters: { mapPath: `/maps/${EVENTS_MAP_SLUG}/?zoom=9.02` }
+};
 
 export const MobileEventsMap: Story = {
   args: EventsMap.args,
