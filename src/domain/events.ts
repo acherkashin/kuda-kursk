@@ -14,7 +14,7 @@ export type EventParticipation = {
   booking: EventBooking | null;
 };
 
-export type EventDetails = EventParticipation & { dates: EventDate[] };
+export type EventDetails = EventParticipation & { dates: EventDate[]; venue?: string };
 
 export const eventCategories = [
   { slug: "sport", label: "Спорт" },
@@ -92,6 +92,14 @@ export function validateEventDates(value: unknown): EventDate[] {
     first.date.localeCompare(second.date) ||
     (first.time ?? first.endDate ?? "").localeCompare(second.time ?? second.endDate ?? "")
   );
+}
+
+export function validateEventVenue(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !/[\p{Letter}\p{Number}]/u.test(value)) {
+    throw new Error("Event venue must be a non-empty place name");
+  }
+  return value.trim();
 }
 
 function validateBookingUrl(value: unknown): string {

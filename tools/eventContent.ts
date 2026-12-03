@@ -1,6 +1,6 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { isEventCategorySlug, validateEventDates, validateEventParticipation, type EventDate, type EventDetails } from "../src/domain/events.ts";
+import { isEventCategorySlug, validateEventDates, validateEventParticipation, validateEventVenue, type EventDate, type EventDetails } from "../src/domain/events.ts";
 import type { Coordinates, ExternalLink, PlaceFeature } from "../src/domain/places";
 import { normalizeSearchText } from "../src/domain/search.ts";
 
@@ -146,6 +146,7 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
     requireHttpsUrl(metadata.locationSource, "locationSource");
     const dates = validateEventDates(metadata.dates);
     const participation = validateEventParticipation(metadata.price, metadata.booking);
+    const venue = validateEventVenue(metadata.venue);
     const image = hasCover ? requireEventAsset(metadata.image, "place-images", id, "image") : "";
     const mapThumbnail = hasCover ? requireEventAsset(metadata.mapThumbnail, "place-map-thumbnails", id, "map-thumbnail") : "";
     const assets = hasCover ? [image, mapThumbnail].map((asset) => join(root, "public", asset.slice(1))) : [];
@@ -161,7 +162,7 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
         properties: {
           id,
           categories: [category],
-          event: { dates, ...participation },
+          event: { dates, ...participation, ...(venue === undefined ? {} : { venue }) },
           balloonContent: {
             name: title,
             address: requireText(metadata.address, "address"),
@@ -194,7 +195,8 @@ export async function readEventRecords(root: string): Promise<EventRecord[]> {
     announcement.hash = "";
     const title = normalizeSearchText(balloonContent.name);
     const address = normalizeSearchText(balloonContent.address);
-    const keys = [`${title}|address|${address}`, `${title}|announcement|${announcement.href}`];
+    const venue = normalizeSearchText(event.venue ?? "");
+    const keys = [`${title}|${venue}|address|${address}`, `${title}|${venue}|announcement|${announcement.href}`];
 
     for (const key of keys) {
       const previousDates = datesByEventKey.get(key) ?? [];

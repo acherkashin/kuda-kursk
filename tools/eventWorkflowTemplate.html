@@ -291,12 +291,11 @@ function inspectStage(id) {
   setInspector(item.title,'Шаг запуска',item.short);
   listSteps(inspector,[...item.steps,...(stageNotes[id] ?? [])]);
 }
-function makeGraph() {
-  const short = scope.value==='overview';
-  const source=sourceById.get(scope.value);
+function makeGraph(scopeValue=scope.value,outcome=filter.value,search=query.value) {
+  const short = scopeValue==='overview';
+  const source=sourceById.get(scopeValue);
   const selected=source?[source]:data.sources;
-  const q=query.value.trim().toLocaleLowerCase('ru');
-  const outcome=filter.value;
+  const q=search.trim().toLocaleLowerCase('ru');
   const nodeText=(text,length=61)=>{
     const safe=text.replaceAll('&',' и ').replace(/[<>"`]/g,'').replace(/\s+/g,' ').trim();
     return safe.length>length?safe.slice(0,length-1)+'…':safe;
@@ -405,8 +404,11 @@ function wire(svg) {
     });
   }
 }
+const allGraph=makeGraph('all','','');
 mermaid.initialize({
-  startOnLoad:false,securityLevel:'strict',maxTextSize:150000,maxEdges:1100,theme:'base',
+  startOnLoad:false,securityLevel:'strict',theme:'base',
+  maxTextSize:Math.max(150000,allGraph.dsl.length),
+  maxEdges:Math.max(1100,allGraph.visible+data.sources.length),
   flowchart:{htmlLabels:false,useMaxWidth:false,curve:'basis',nodeSpacing:13,rankSpacing:42},
   themeVariables:{fontFamily:'system-ui, sans-serif',fontSize:'14px',lineColor:'#8d897c',background:'#f8f5ef'},
 });
@@ -433,6 +435,7 @@ async function draw() {
     wire(activeSvg);
     viewport.scrollTo(0,0);
     if (isPageExpanded()) fit(1.5,.7);
+    else if (!short && !source && matchMedia('(max-width:800px)').matches) fit();
     else scale(Math.min(1,Math.max(.66,(viewport.clientWidth-26)/naturalWidth)));
     announce.textContent=short?'Схема запуска готова.':`Диаграмма готова. На схеме ${visible} постов.`;
   } catch(error) {

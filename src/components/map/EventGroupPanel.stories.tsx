@@ -28,6 +28,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const MultipleEvents: Story = {};
+export const NamedVenue: Story = {
+  args: {
+    places: meta.args.places.map((place) => ({
+      ...place,
+      properties: { ...place.properties, event: { ...place.properties.event!, venue: "Концертный зал" } }
+    }))
+  }
+};
 export const WithoutDescription: Story = {
   args: { places: [event("one", "Вечер джаза", "2099-12-05", "19:00", "")] }
 };

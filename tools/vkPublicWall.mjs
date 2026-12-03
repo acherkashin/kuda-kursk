@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 const communityUrl = /^https:\/\/(?:www\.|m\.)?vk\.(?:ru|com)\/([a-z\d_][a-z\d_.-]*)\/?$/i;
 const wallCache = /<script\b[^>]*>\s*window\.cur\.apiPrefetchCache\s*=\s*(\[[\s\S]*?\]);\s*(?:window\.apiPrefetch|<\/script>)/;
@@ -31,6 +32,34 @@ export async function fetchPublic(url, readResponse, { attempts = 2, timeoutMs =
         throw new ExportError(signal.aborted || error?.name === "TimeoutError" ? "TIMEOUT" : "REQUEST_FAILED");
       }
     }
+  }
+}
+
+export async function fetchVkWallApi(method, params, token) {
+  const body = new URLSearchParams({ ...params, v: "5.199", access_token: token });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let response, data;
+    try {
+      response = await fetch(`https://api.vk.com/method/${method}`, {
+        method: "POST",
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(requestTimeoutMs),
+      });
+      data = await response.json();
+    } catch {
+      if (attempt === 1) continue;
+      throw new ExportError("VK_API_REQUEST_FAILED");
+    }
+    if (response.ok && data?.response) return data.response;
+    const code = data?.error?.error_code;
+    if (attempt === 1 && (code === 6 || response.status === 429 || response.status >= 500)) {
+      await delay(1000);
+      continue;
+    }
+    if (Number.isInteger(code)) throw new ExportError(`VK_API_${code}`);
+    if (!response.ok) throw new ExportError(`VK_API_HTTP_${response.status}`);
+    throw new ExportError("VK_API_INVALID_RESPONSE");
   }
 }
 

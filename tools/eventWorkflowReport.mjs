@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { access, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getMoscowDate, hasUpcomingEventDate, validateEventDates } from "../src/domain/events.ts";
+import { getMoscowDate, hasUpcomingEventDate, isEventDate, validateEventDates } from "../src/domain/events.ts";
 import { readEventRecords } from "./eventContent.ts";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -17,6 +17,8 @@ const localDateTime = new Intl.DateTimeFormat("ru-RU", {
   timeStyle: "short",
 });
 const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow", dateStyle: "short" });
+const monthNames = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const writtenDates = new RegExp(`(?<![\\d./])(?:([1-9]|[12]\\d|3[01])\\s+(${monthNames.join("|")})(?:\\s+(20\\d{2}))?(?![\\p{Letter}\\p{Number}])|([0-3]?\\d)([./])((?:0?[1-9]|1[0-2]))(?:[./](20\\d{2}))?(?!\\d|[./]\\d))`, "giu");
 
 async function readOptional(path) {
   try {
@@ -185,6 +187,11 @@ function validateWorkflow(data) {
         !outcomes.has(card.outcome) || !Array.isArray(card.dates)) {
       throw new Error("У карточки должны быть связь с постом, даты и результат: " + id);
     }
+    try {
+      validateEventDates(card.dates);
+    } catch (error) {
+      throw new Error(`Некорректные даты карточки ${id} — ${error.message}`);
+    }
     const { origin, treatment, reference, note } = card.cover ?? {};
     const hasReference = typeof reference === "string" && reference.trim() !== "";
     const validCover = treatment === "missing"
@@ -226,6 +233,19 @@ async function renderWorkflow(run) {
   return path;
 }
 
+function repeatedSkipReasons(posts) {
+  const grouped = new Map();
+  for (const post of posts) {
+    if (post.kind !== "skip" || !post.steps.length) continue;
+    const reason = post.steps.join(" ").replace(/\s+/gu, " ").trim();
+    const matching = grouped.get(reason) ?? [];
+    matching.push(post);
+    grouped.set(reason, matching);
+  }
+  return [...grouped].filter(([, matching]) => matching.length >= 5 && new Set(matching.map((post) => post.source)).size > 1)
+    .map(([reason, matching]) => ({ reason, count: matching.length, posts: matching.map(({ id }) => id) }));
+}
+
 async function auditWorkflow(run) {
   const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
   validateWorkflow(data);
@@ -233,16 +253,24 @@ async function auditWorkflow(run) {
   const hasResult = (post, kind) => post.kind === kind || (post.kind === "mixed" && post.outcomes.includes(kind));
   const unresolved = posts.filter((post) => hasResult(post, "needs"));
   const unreviewed = posts.filter((post) => post.evidence === "export" || !post.steps.length || hasResult(post, "unknown"));
+  const repeatedSkips = repeatedSkipReasons(posts);
   const sourceErrors = data.sources.filter((source) => source.status === "error" || source.status === "partial");
   console.log(JSON.stringify({
     posts: posts.length,
     cards: Object.keys(data.cards).length,
+    platforms: Object.fromEntries(platforms.map((platform) => {
+      const sources = data.sources.filter((source) => source.platform === platform);
+      const statuses = {};
+      for (const { status } of sources) statuses[status] = (statuses[status] ?? 0) + 1;
+      return [platform, { posts: sources.reduce((sum, source) => sum + source.posts.length, 0), statuses }];
+    })),
     needs: unresolved.map(({ id, url, title }) => ({ id, url, title })),
     unreviewed: unreviewed.map(({ id, url }) => ({ id, url })),
+    repeatedSkips,
     sourceErrors: sourceErrors.map(({ url, status, error }) => ({ url, status, error })),
     platformNotes: data.run.platformNotes,
   }, null, 2));
-  if (unreviewed.length) process.exitCode = 1;
+  if (unreviewed.length || repeatedSkips.length) process.exitCode = 1;
 
   const summary = await readFile(run + ".summary.md", "utf8").catch((error) => {
     if (error.code !== "ENOENT") throw error;
@@ -260,14 +288,14 @@ async function auditWorkflow(run) {
   }
 }
 
-async function verifyMapCards(run, targetRoot) {
+async function verifyMapCards(run, targetRoot, today = getMoscowDate()) {
   const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
   validateWorkflow(data);
   const records = await readEventRecords(targetRoot);
   const features = new Map(records.map(({ feature }) => [feature.id, feature]));
-  const today = getMoscowDate();
   const missing = [];
   const mismatched = [];
+  const mismatchFields = {};
   const expired = [];
   const withoutCover = [];
   const cards = Object.entries(data.cards);
@@ -281,29 +309,125 @@ async function verifyMapCards(run, targetRoot) {
     const { balloonContent, event, links } = feature.properties;
     const hasCover = Boolean(balloonContent.image && balloonContent.mapThumbnail);
     if (!hasCover) withoutCover.push(id);
-    if (balloonContent.name !== card.title || balloonContent.address !== card.address ||
-        links[0].url !== card.announcement ||
-        hasCover !== (card.cover.treatment !== "missing") ||
-        JSON.stringify(event.dates) !== JSON.stringify(validateEventDates(card.dates))) {
+    const checks = {
+      title: balloonContent.name === card.title,
+      address: balloonContent.address === card.address,
+      announcement: links[0].url === card.announcement,
+      cover: hasCover === (card.cover.treatment !== "missing"),
+      dates: JSON.stringify(event.dates) === JSON.stringify(validateEventDates(card.dates)),
+    };
+    const different = Object.keys(checks).filter((field) => !checks[field]);
+    if (different.length) {
       mismatched.push(id);
+      mismatchFields[id] = different;
     }
     if (!hasUpcomingEventDate(event.dates, today)) expired.push(id);
   }
   const visible = cards.length - missing.length - expired.length;
-  console.log(JSON.stringify({ targetRoot, today, expected: cards.length, visible, missing, mismatched, expired, withoutCover }, null, 2));
+  console.log(JSON.stringify({ targetRoot, today, expected: cards.length, visible, missing, mismatched, mismatchFields, expired, withoutCover }, null, 2));
   if (missing.length || mismatched.length || expired.length) process.exitCode = 1;
+}
+
+function announcementKey(value) {
+  if (!URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (/(?:^|\.)vk\.(?:com|ru)$/.test(url.hostname)) {
+    const post = /(?:^|\/)wall(-?\d+_\d+)(?:\/|$)/.exec(url.pathname)?.[1];
+    if (post) return `vk:${post}`;
+  }
+  return normalizeUrl(url.origin + url.pathname);
+}
+
+async function compareMapCards(run, baselinePath, targetRoot) {
+  const [data, baseline, records] = await Promise.all([
+    readFile(run + ".workflow.json", "utf8").then(JSON.parse),
+    readFile(baselinePath, "utf8").then(JSON.parse),
+    readEventRecords(targetRoot),
+  ]);
+  validateWorkflow(data);
+  validateWorkflow(baseline);
+  const today = getMoscowDate();
+  const onMap = new Set(records.filter(({ feature }) => hasUpcomingEventDate(feature.properties.event.dates, today))
+    .map(({ feature }) => feature.id));
+  const currentPosts = new Map(data.sources.flatMap((source) => source.posts).map((post) => [announcementKey(post.url), post]));
+  const baselinePosts = new Map();
+  for (const post of baseline.sources.flatMap((source) => source.posts)) {
+    for (const cardId of post.cards) {
+      if (!baselinePosts.has(cardId)) baselinePosts.set(cardId, []);
+      baselinePosts.get(cardId).push(post.url);
+    }
+  }
+  const missing = [];
+  const explained = [];
+  let candidates = 0;
+  for (const [id, card] of Object.entries(baseline.cards)) {
+    if (!hasUpcomingEventDate(validateEventDates(card.dates), today)) continue;
+    const matching = [...new Set([card.announcement, ...(baselinePosts.get(id) ?? [])].map(announcementKey))]
+      .filter(Boolean).map((key) => currentPosts.get(key)).filter(Boolean);
+    if (!matching.length) continue;
+    candidates++;
+    if (onMap.has(id)) continue;
+    const item = { id, title: card.title, dates: card.dates, posts: matching.map(({ id, url, kind }) => ({ id, url, kind })) };
+    const decision = data.run.previousCards?.[id];
+    const hasSource = typeof decision?.source === "string" && /^https?:\/\//i.test(decision.source) && URL.canParse(decision.source);
+    if (hasSource && typeof decision.note === "string" && decision.note.trim() &&
+        (["cancelled", "disproved"].includes(decision.outcome) ||
+          (decision.outcome === "replaced" && onMap.has(decision.replacement)))) {
+      explained.push({ ...item, decision });
+    } else missing.push(item);
+  }
+  console.log(JSON.stringify({ today, candidates, missing, explained }, null, 2));
+  if (missing.length) process.exitCode = 1;
+}
+
+function datesInLine(line, published, today) {
+  const [publishedYear, publishedMonth] = published.split("-").map(Number);
+  const dates = [];
+  for (const [, namedDay, name, namedYear, numericDay, separator, numericMonth, numericYear] of line.toLocaleLowerCase("ru").matchAll(writtenDates)) {
+    if (separator === "/" && (numericDay.length !== 2 || numericMonth.length !== 2)) continue;
+    const month = name ? monthNames.indexOf(name) + 1 : Number(numericMonth);
+    const explicitYear = namedYear ?? numericYear;
+    const year = explicitYear ?? publishedYear + (publishedMonth - month > 6 ? 1 : month - publishedMonth > 6 ? -1 : 0);
+    const date = `${year}-${String(month).padStart(2, "0")}-${(namedDay ?? numericDay).padStart(2, "0")}`;
+    if (date >= today && isEventDate(date)) dates.push(date);
+  }
+  return [...new Set(dates)];
+}
+
+async function findDateLeads(run) {
+  const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
+  validateWorkflow(data);
+  const today = getMoscowDate();
+  const leads = [];
+  for (const post of data.sources.flatMap((source) => source.posts)) {
+    if ((post.kind !== "unknown" && post.kind !== "skip") ||
+        !/^(?:telegram|vk)\/posts\/[\w.-]+_\d+\.md$/.test(post.path)) continue;
+    const markdown = await readFile(join(run, post.path), "utf8");
+    const stamp = readFields(markdown.replace(publicationFence, ""), "Дата публикации")[0]?.split(" ")[0];
+    if (!stamp || !Number.isFinite(Date.parse(stamp))) continue;
+    const published = getMoscowDate(Date.parse(stamp));
+    const matching = [...markdown.matchAll(publicationFence)].flatMap(([, , body]) =>
+      body.split("\n").map((line) => ({ dates: datesInLine(line, published, today), line: line.trim() }))
+        .filter(({ dates }) => dates.length));
+    if (matching.length) leads.push({ id: post.id, url: post.url, kind: post.kind, matching });
+  }
+  console.log(JSON.stringify({ today, leads }, null, 2));
 }
 
 try {
   const [command, arg, ...extra] = process.argv.slice(2);
   const run = arg && resolve(arg);
-  if (!run || extra.length !== (command === "verify" ? 1 : 0) ||
+  const argumentCounts = { init: 0, render: 0, audit: 0, leads: 0, verify: 1, compare: 2 };
+  const dateOverride = command === "verify" && extra[1] === "--as-of" && isEventDate(extra[2]) ? extra[2] : undefined;
+  if (!run || extra.length !== (dateOverride ? 3 : argumentCounts[command]) ||
       join(inboxRoot, basename(run)) !== run || !/^run-[a-z\d]{6}$/i.test(basename(run)) ||
-      !["init", "render", "audit", "verify"].includes(command)) {
-    throw new Error("Использование — pnpm events:report init|render|audit <папка-запуска> или verify <папка-запуска> <корень-карты>");
+      !Object.hasOwn(argumentCounts, command)) {
+    throw new Error("Использование — pnpm events:report init|render|audit|leads <папка-запуска>; verify <папка-запуска> <корень-карты> [--as-of YYYY-MM-DD]; compare <папка-запуска> <прежний.workflow.json> <корень-карты>");
   }
   if (command === "audit") await auditWorkflow(run);
-  else if (command === "verify") await verifyMapCards(run, resolve(extra[0]));
+  else if (command === "leads") await findDateLeads(run);
+  else if (command === "verify") await verifyMapCards(run, resolve(extra[0]), dateOverride);
+  else if (command === "compare") await compareMapCards(run, resolve(extra[0]), resolve(extra[1]));
   else console.log(await (command === "init" ? initWorkflow(run) : renderWorkflow(run)));
 } catch (error) {
   console.error(error.message);

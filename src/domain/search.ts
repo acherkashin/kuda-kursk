@@ -16,7 +16,7 @@ function searchFields(place: PlaceFeature): string[] {
     ...(content.socials?.map((link) => link.label) ?? [])
   ];
 
-  return [content.name, content.description, content.address, ...linkLabels];
+  return [content.name, content.description, content.address, place.properties.event?.venue ?? "", ...linkLabels];
 }
 
 export function searchPlaces(places: PlaceFeature[], query: string): PlaceFeature[] {

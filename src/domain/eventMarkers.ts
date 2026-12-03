@@ -1,5 +1,6 @@
 import { getMoscowDate, type EventDate } from "./events";
 import type { PlaceFeature } from "./places";
+import { normalizeSearchText } from "./search";
 
 const shortDate = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Moscow" });
 const badgeDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "Europe/Moscow" });
@@ -24,10 +25,16 @@ export function sessionLabel(session: EventDate, today = getMoscowDate()): strin
   return `${formatMarkerDate(session.date)}${session.time ? ` · ${session.time}` : ""}`;
 }
 
+export function eventMarkerKey(place: PlaceFeature): string {
+  const coordinates = place.geometry.coordinates.join(",");
+  const venue = place.properties.event?.venue;
+  return venue ? `${coordinates}|${normalizeSearchText(venue)}` : coordinates;
+}
+
 export function groupEventMarkers(places: PlaceFeature[], today = getMoscowDate()): PlaceFeature[][] {
   const groups = new Map<string, PlaceFeature[]>();
   for (const place of places) {
-    const key = place.geometry.coordinates.join(",");
+    const key = eventMarkerKey(place);
     const group = groups.get(key) ?? [];
     group.push(place);
     groups.set(key, group);

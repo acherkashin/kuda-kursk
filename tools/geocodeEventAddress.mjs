@@ -64,7 +64,13 @@ function isCoordinates(value) {
 }
 
 async function readCatalog() {
-  const catalog = JSON.parse(await readFile(catalogPath, "utf8"));
+  const contents = await readFile(catalogPath, "utf8");
+  let catalog;
+  try {
+    catalog = JSON.parse(contents);
+  } catch {
+    throw new ExportError("INVALID_ADDRESS_CATALOG");
+  }
   if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) {
     throw new ExportError("INVALID_ADDRESS_CATALOG");
   }
@@ -76,10 +82,10 @@ async function readCatalog() {
     const names = Array.isArray(entry) ? [] : entry?.names ?? [];
     if (![2, 3].includes(parts.length) || !parts.every(isAddressPart) || !isCoordinates(coordinates) ||
         !Array.isArray(names) || names.some((name) => typeof name !== "string" || !normalizePlace(name))) {
-      throw new ExportError("INVALID_ADDRESS_CATALOG");
+      throw Object.assign(new ExportError("INVALID_ADDRESS_CATALOG"), { address });
     }
     const key = catalogKey(parts);
-    if (addresses.has(key)) throw new ExportError("DUPLICATE_CATALOG_ADDRESS");
+    if (addresses.has(key)) throw Object.assign(new ExportError("DUPLICATE_CATALOG_ADDRESS"), { address });
     addresses.set(key, { address, coordinates, names, city: normalizeLocality(parts[0]) });
   }
   return { catalog, addresses };
@@ -245,14 +251,22 @@ async function main() {
   const { values } = parseArgs({ options: {
     city: { type: "string" }, street: { type: "string" }, house: { type: "string" },
     place: { type: "string" }, alias: { type: "string", multiple: true },
+    "check-catalog": { type: "boolean" },
     help: { type: "boolean", short: "h" },
   } });
   if (values.help) {
     console.log([
       "Использование:",
+      "  pnpm --silent events:geocode --check-catalog",
       "  pnpm --silent events:geocode --place <название площадки> [--city <населённый пункт>]",
       "  pnpm --silent events:geocode --city <населённый пункт> --street <улица> --house <номер дома> [--place <название>] [--alias <алиас>]…",
     ].join("\n"));
+    return;
+  }
+  if (values["check-catalog"]) {
+    if (Object.keys(values).length !== 1) throw new ExportError("INVALID_ADDRESS_ARGUMENTS");
+    const { addresses } = await readCatalog();
+    console.log(`Проверено записей картотеки афиши: ${addresses.size}`);
     return;
   }
 
@@ -299,6 +313,6 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.log(JSON.stringify({ status: "error", code: error instanceof ExportError ? error.message : error.code ?? "GEOCODING_FAILED" }));
+  console.log(JSON.stringify({ status: "error", code: error instanceof ExportError ? error.message : error.code ?? "GEOCODING_FAILED", address: error.address }));
   process.exitCode = 1;
 }

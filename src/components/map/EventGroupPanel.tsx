@@ -7,10 +7,14 @@ import { IconButton } from "../ui/IconButton";
 type Props = { places: PlaceFeature[]; onClose: () => void; onSelect: (place: PlaceFeature) => void };
 
 export function EventGroupPanel({ places, onClose, onSelect }: Props) {
+  const firstPlace = places[0];
   return (
     <aside aria-label="Мероприятия на площадке" className="fixed top-4 right-4 bottom-4 z-4 w-[min(410px,calc(100vw-32px))] overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-panel)] max-[700px]:top-auto max-[700px]:right-3 max-[700px]:bottom-[max(12px,env(safe-area-inset-bottom))] max-[700px]:left-3 max-[700px]:max-h-[60dvh] max-[700px]:w-auto">
       <div className="flex items-start justify-between gap-3">
-        <div><h2 className="text-lg font-bold text-[var(--color-text)]">Мероприятия на площадке</h2><p className="mt-1 text-sm text-[var(--color-text-secondary)]">{places[0]?.properties.balloonContent.address}</p></div>
+        <div>
+          <h2 className="text-lg font-bold text-[var(--color-text)]">{firstPlace?.properties.event?.venue ?? "Мероприятия на площадке"}</h2>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{firstPlace?.properties.balloonContent.address}</p>
+        </div>
         <IconButton aria-label="Закрыть список мероприятий" onClick={onClose} type="button"><XIcon aria-hidden="true" size={20} /></IconButton>
       </div>
       <ul className="mt-4 space-y-3">

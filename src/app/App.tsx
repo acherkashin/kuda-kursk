@@ -10,7 +10,7 @@ import { MapFallback } from "../components/map/MapFallback";
 import type { MapFitBoundsRequest } from "../components/map/KurskMap";
 import { MapTopControls } from "../components/map/MapTopControls";
 import { EventGroupPanel } from "../components/map/EventGroupPanel";
-import { eventMarkerLabel, groupEventMarkers } from "../domain/eventMarkers";
+import { eventMarkerKey, eventMarkerLabel, groupEventMarkers } from "../domain/eventMarkers";
 import { PublicMapFallback } from "../components/map/PublicMapFallback";
 import { PwaInstallNotice } from "../components/pwa/PwaInstallNotice";
 import { ANALYTICS_CONSENT_UI_ENABLED, isAnalyticsSessionOptOutActive } from "../config/analytics";
@@ -95,7 +95,7 @@ export function App() {
   const mapPlaces = useMemo(() => isEventsMap ? eventGroups.map((group) => ({
     ...group[0]!, properties: { ...group[0]!.properties, eventMarkerLabel: eventMarkerLabel(group), eventGroupCount: group.length }
   })) : visiblePlaces, [eventGroups, isEventsMap, visiblePlaces]);
-  const activeEventGroup = eventGroups.find((group) => group[0]?.geometry.coordinates.join(",") === activeEventGroupKey);
+  const activeEventGroup = eventGroups.find((group) => group[0] && eventMarkerKey(group[0]) === activeEventGroupKey);
   const hasActiveSearch = query.trim().length > 0;
   const isFiltered = hasActiveSearch || activeCategory !== null;
   const hasActivePlace = activePlace !== null || !!activeEventGroup;
@@ -286,7 +286,7 @@ export function App() {
     if (group && group.length > 1) {
       setActivePlace(null);
       updateSearchParams((params) => params.delete("place"));
-      setActiveEventGroupKey(group[0]!.geometry.coordinates.join(","));
+      setActiveEventGroupKey(eventMarkerKey(place));
       analytics.track({ name: "event_location_opened", params: { eventCount: group.length } });
       return;
     }

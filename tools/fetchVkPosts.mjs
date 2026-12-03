@@ -2,10 +2,11 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createEventInbox, writePostExport } from "./eventPostInbox.mjs";
-import { ExportError, communityName, loadPublicWall, readPublicWall } from "./vkPublicWall.mjs";
+import { ExportError, communityName, fetchVkWallApi, loadPublicWall, readPublicWall } from "./vkPublicWall.mjs";
 
 const sourceFile = new URL("../content/events/sources.json", import.meta.url);
 const defaultWindowDays = 7;
+const apiPageSize = 100;
 
 async function readSources(names) {
   const entries = JSON.parse(await readFile(sourceFile, "utf8"));
@@ -43,7 +44,7 @@ function serializePost(post, publishedAt) {
   const attachments = (post.attachments ?? [])
     .filter((item) => typeof item?.type === "string")
     .map(attachmentMetadata);
-  const links = (text.match(/https?:\/\/[^\s<>"“”«»]+/gi) ?? []).map((link) => link.replace(/[.,;!?)\]]+$/, ""));
+  const links = (text.match(/https?:\/\/[^\s<>"“”«»|\]]+/gi) ?? []).map((link) => link.replace(/[.,;!?)]+$/, ""));
   links.push(...attachments.flatMap((item) => item.url ? [item.url] : []));
   return {
     id: post.id,
@@ -55,7 +56,48 @@ function serializePost(post, publishedAt) {
   };
 }
 
-async function collectCommunity(community, from, to) {
+function collectWallPosts(items, ownerId, community, window, seen) {
+  let oldest = Infinity;
+  for (const post of items) {
+    // The public page can insert recommendations from other walls.
+    if (post?.owner_id !== ownerId) continue;
+    const publishedAt = postDate(post);
+    if (!post.is_pinned) oldest = Math.min(oldest, publishedAt);
+    if (publishedAt < window.from || publishedAt > window.to || seen.has(post.id)) continue;
+    seen.add(post.id);
+    const reposts = [];
+    for (const repost of post.copy_history ?? []) {
+      const repostPublishedAt = postDate(repost);
+      if (repostPublishedAt >= window.from && repostPublishedAt <= window.to) {
+        reposts.push(serializePost(repost, repostPublishedAt));
+      }
+    }
+    community.posts.push({ ...serializePost(post, publishedAt), reposts });
+  }
+  if (Number.isFinite(oldest)) {
+    const stamp = new Date(oldest).toISOString();
+    if (!community.oldest_visible_at || stamp < community.oldest_visible_at) community.oldest_visible_at = stamp;
+  }
+  return oldest;
+}
+
+async function completePublicWindow(ownerId, community, window, seen, token) {
+  if (!token) throw new ExportError("VK_API_TOKEN_NOT_CONFIGURED");
+  // Start at zero because the HTML and API can place pinned posts differently.
+  let offset = 0;
+  while (true) {
+    const { items, count } = await fetchVkWallApi("wall.get", { owner_id: ownerId, count: apiPageSize, offset }, token);
+    if (!Array.isArray(items) || !Number.isSafeInteger(count) || count < 0) throw new ExportError("VK_API_INVALID_WALL");
+    const wallPosts = items.filter((post) => post?.owner_id === ownerId);
+    if (wallPosts.length === 0 && offset < count) throw new ExportError("VK_API_INCOMPLETE_WALL");
+    const oldest = collectWallPosts(wallPosts, ownerId, community, window, seen);
+    // Recommendations can occupy slots in API pages. Overlapping pages is safer than skipping wall posts.
+    offset += wallPosts.length;
+    if (oldest < window.from || offset >= count) return;
+  }
+}
+
+async function collectCommunity(community, window, token) {
   let stage = "source";
   try {
     if (!community.name) throw new ExportError("INVALID_COMMUNITY_URL");
@@ -63,35 +105,18 @@ async function collectCommunity(community, from, to) {
     const html = await loadPublicWall(community.name);
     stage = "parse";
     const { ownerId, wall } = readPublicWall(html);
-    let oldest = Infinity;
     const seen = new Set();
-    for (const post of wall.items) {
-      // The public page can insert recommendations from other walls.
-      if (post?.owner_id !== ownerId) continue;
-      const publishedAt = postDate(post);
-      if (!post.is_pinned) oldest = Math.min(oldest, publishedAt);
-      if (publishedAt < from || publishedAt > to || seen.has(post.id)) continue;
-      seen.add(post.id);
-      const reposts = [];
-      for (const repost of post.copy_history ?? []) {
-        const repostPublishedAt = postDate(repost);
-        if (repostPublishedAt >= from && repostPublishedAt <= to) {
-          reposts.push(serializePost(repost, repostPublishedAt));
-        }
-      }
-      community.posts.push({ ...serializePost(post, publishedAt), reposts });
+    const oldest = collectWallPosts(wall.items, ownerId, community, window, seen);
+    if (oldest >= window.from && (wall.next_from || wall.count > wall.items.length)) {
+      stage = "paginate";
+      await completePublicWindow(ownerId, community, window, seen, token);
     }
-    community.posts.sort((a, b) => b.published_at.localeCompare(a.published_at));
-    community.oldest_visible_at = Number.isFinite(oldest) ? new Date(oldest).toISOString() : null;
-    if (oldest >= from && (wall.next_from || wall.count > wall.items.length)) {
-      community.status = "partial";
-    } else {
-      community.status = community.posts.length > 0 ? "ok" : "empty";
-    }
+    community.status = community.posts.length > 0 ? "ok" : "empty";
   } catch (error) {
-    community.status = "error";
+    community.status = stage === "paginate" ? "partial" : "error";
     community.errors.push({ stage, code: error instanceof ExportError ? error.message : "INVALID_WALL_DATA" });
   }
+  community.posts.sort((a, b) => b.published_at.localeCompare(a.published_at));
 }
 
 async function main() {
@@ -111,6 +136,7 @@ async function main() {
   if (!Number.isInteger(days) || days < 1 || days > 365) throw new ExportError("INVALID_DAYS");
   const to = Date.now();
   const from = to - days * 24 * 60 * 60 * 1000;
+  const token = process.env.VK_API_TOKEN?.trim();
   const communities = [];
   for (const source of sources) {
     const community = {
@@ -122,7 +148,7 @@ async function main() {
       posts: [],
       errors: [],
     };
-    await collectCommunity(community, from, to);
+    await collectCommunity(community, { from, to }, token);
     communities.push(community);
   }
 

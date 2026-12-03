@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { ExportError, communityName, fetchPublic, loadPublicWall, readPublicWall, writeAtomically } from "./vkPublicWall.mjs";
+import { ExportError, communityName, fetchPublic, fetchVkWallApi, loadPublicWall, readPublicWall, writeAtomically } from "./vkPublicWall.mjs";
 
 const postUrl = /^https:\/\/(?:www\.|m\.)?vk\.(?:ru|com)\/wall(-?[1-9]\d*)_([1-9]\d*)\/?(?:[?#].*)?$/i;
 const photoReference = /^photo-?[1-9]\d*_[1-9]\d*$/;
@@ -25,6 +25,19 @@ function findPost(wall, ownerId, postOwner, postId) {
     if (match) return match;
   }
   throw new ExportError("POST_OUTSIDE_PUBLIC_WALL_WINDOW");
+}
+
+async function loadPost(source, postOwner, postId) {
+  const { ownerId, wall } = readPublicWall(await loadPublicWall(source));
+  try {
+    return findPost(wall, ownerId, postOwner, postId);
+  } catch (error) {
+    const token = process.env.VK_API_TOKEN?.trim();
+    if (error.message !== "POST_OUTSIDE_PUBLIC_WALL_WINDOW" || !token || String(ownerId) !== postOwner) throw error;
+    const { items } = await fetchVkWallApi("wall.getById", { posts: `${postOwner}_${postId}` }, token);
+    if (!Array.isArray(items)) throw new ExportError("VK_API_INVALID_WALL");
+    return findPost({ items }, ownerId, postOwner, postId);
+  }
 }
 
 function selectPhoto(post, requested) {
@@ -109,8 +122,7 @@ async function main() {
   if (!source || !match || !values["output-dir"] || (values.photo !== undefined && !photoReference.test(values.photo))) {
     throw new ExportError("INVALID_PHOTO_ARGUMENTS");
   }
-  const { ownerId, wall } = readPublicWall(await loadPublicWall(source));
-  const post = findPost(wall, ownerId, match[1], match[2]);
+  const post = await loadPost(source, match[1], match[2]);
   const { reference, photo } = selectPhoto(post, values.photo);
   const { extension, data } = await downloadPhoto(photo);
   const output = join(resolve(values["output-dir"]), `${reference}${extension}`);

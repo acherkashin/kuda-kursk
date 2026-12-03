@@ -706,7 +706,7 @@ export function KurskMap({
             onClick={() => onPlaceSelect?.(place, "map")}
           >
             {typeof place.properties.eventGroupCount === "number" && place.properties.eventGroupCount > 1
-              ? `Мероприятия по адресу ${place.properties.balloonContent.address}, ${place.properties.eventGroupCount} событий, ${String(place.properties.eventMarkerLabel)}`
+              ? `Мероприятия ${place.properties.event?.venue ? `на площадке «${place.properties.event.venue}»` : `по адресу ${place.properties.balloonContent.address}`}, ${place.properties.eventGroupCount} событий, ${String(place.properties.eventMarkerLabel)}`
               : `${getPlaceName(place)}${place.properties.eventMarkerLabel ? `, ${String(place.properties.eventMarkerLabel)}` : ""}`}
           </button>
         ))}
