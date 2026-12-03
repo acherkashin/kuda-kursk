@@ -65,7 +65,9 @@ export const EventsMap = {
     subtitle: "Афиша Курской области",
     categories: eventCategories,
     activeCategory: "restaurant",
-    isEventsMap: true
+    isEventsMap: true,
+    today: "2026-12-03",
+    onDateChange: fn()
   }
 } satisfies Story;
 
@@ -77,6 +79,14 @@ export const EventsMapFromDirectLink: Story = {
 export const MobileEventsMap: Story = {
   args: EventsMap.args,
   globals: mobileViewport
+};
+
+export const MobileEventCategoriesOpen: Story = {
+  ...MobileEventsMap,
+  args: { ...EventsMap.args, selectedDate: "2026-12-19" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Категории мероприятий/ }));
+  }
 };
 
 export const MobileSearch: Story = {

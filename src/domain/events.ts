@@ -37,6 +37,12 @@ const eventDateFormatter = new Intl.DateTimeFormat("ru-RU", {
   year: "numeric",
   timeZone: "Europe/Moscow"
 });
+const shortEventDateFormatter = new Intl.DateTimeFormat("ru-RU", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/Moscow"
+});
 
 export function getMoscowDate(timestamp = Date.now()): string {
   return new Date(timestamp + MOSCOW_OFFSET_MS).toISOString().slice(0, 10);
@@ -148,6 +154,7 @@ export function occursOnEventDate(dates: readonly EventDate[], selectedDate: str
   return dates.some(({ date, endDate }) => date <= selectedDate && (endDate ?? date) >= selectedDate);
 }
 
-export function formatEventDate(date: string): string {
-  return eventDateFormatter.format(Date.parse(`${date}T00:00:00+03:00`));
+export function formatEventDate(date: string, month: "short" | "long" = "long"): string {
+  const formatter = month === "short" ? shortEventDateFormatter : eventDateFormatter;
+  return formatter.format(Date.parse(`${date}T00:00:00+03:00`));
 }

@@ -1,6 +1,6 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 
-type FilterChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-pressed" | "children" | "type"> & {
+type FilterChipProps = Omit<ComponentPropsWithRef<"button">, "aria-pressed" | "children" | "type"> & {
   children: ReactNode;
   compact?: boolean;
   isSelected: boolean;

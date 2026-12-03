@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isEventCategorySlug, type EventCategorySlug } from "../../domain/events";
+import { isEventCategorySlug } from "../../domain/events";
+import { EventCategoryEmoji } from "../ui/EventCategoryEmoji";
 import { FilterChip } from "../ui/FilterChip";
-
-const eventCategoryEmoji = {
-  sport: "🏅",
-  restaurant: "🍽️",
-  culture: "🎭",
-  excursion: "🧭"
-} satisfies Record<EventCategorySlug, string>;
 
 export type CategoryFilterItem = {
   slug: string;
@@ -62,11 +56,11 @@ export function CategoryFilter({ activeCategory, categories, isEventsMap = false
         onScroll={updateOverflowState}
       >
         {categories.map(({ slug, label }) => {
-          const emoji = isEventsMap && isEventCategorySlug(slug) ? eventCategoryEmoji[slug] : undefined;
+          const showEmoji = isEventsMap && isEventCategorySlug(slug);
 
           return (
             <FilterChip
-              compact={Boolean(emoji)}
+              compact={showEmoji}
               key={slug}
               isSelected={activeCategory === slug}
               onClick={() => onCategorySelect(slug)}
@@ -76,7 +70,7 @@ export function CategoryFilter({ activeCategory, categories, isEventsMap = false
                 }
               }}
             >
-              {emoji ? <span aria-hidden="true">{emoji}</span> : null}
+              {showEmoji ? <EventCategoryEmoji slug={slug} /> : null}
               {label}
             </FilterChip>
           );

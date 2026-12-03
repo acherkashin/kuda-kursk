@@ -4,6 +4,7 @@ import { EVENTS_MAP_SLUG } from "../../domain/mapCatalog";
 import { IconButton } from "../ui/IconButton";
 import { SegmentedNav } from "../ui/SegmentedNav";
 import { CategoryFilter, type CategoryFilterItem } from "../filters/CategoryFilter";
+import { EventCategoryDropdown } from "../filters/EventCategoryDropdown";
 import { EventDateFilter } from "../filters/EventDateFilter";
 import { SearchBox } from "../filters/SearchBox";
 import { MapLogo } from "./MapLogo";
@@ -207,7 +208,7 @@ export function MapTopControls({
   const containerClass = showMapNavigation ? "@container w-[900px]" : "w-fit";
 
   return (
-    <div className={`map-top-ui fixed top-[max(16px,env(safe-area-inset-top))] left-[max(16px,env(safe-area-inset-left))] z-3 max-w-[min(980px,calc(100vw-476px))] max-[1120px]:max-w-[calc(100vw-32px)] max-[701px]:top-[max(12px,env(safe-area-inset-top))] max-[701px]:right-[max(12px,env(safe-area-inset-right))] max-[701px]:left-[max(12px,env(safe-area-inset-left))] max-[701px]:w-auto max-[701px]:max-w-none ${containerClass}`}>
+    <div className={`map-top-ui fixed top-[max(16px,env(safe-area-inset-top))] left-[max(16px,env(safe-area-inset-left))] z-3 max-w-[min(980px,calc(100vw-476px))] has-[[aria-haspopup=dialog][aria-expanded=true]]:z-6 max-[1120px]:max-w-[calc(100vw-32px)] max-[701px]:top-[max(12px,env(safe-area-inset-top))] max-[701px]:right-[max(12px,env(safe-area-inset-right))] max-[701px]:left-[max(12px,env(safe-area-inset-left))] max-[701px]:w-auto max-[701px]:max-w-none ${containerClass}`}>
       <div className="min-w-0 max-w-full">
         {showMapNavigation ? (
           <header className="grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-2 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-rest)] @max-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[701px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[701px]:gap-1 max-[701px]:p-1">
@@ -278,15 +279,23 @@ export function MapTopControls({
           </div>
         )}
         <div className={`flex items-center gap-1 ${showMapNavigation ? "mt-0.5" : ""}`}>
-          <div className={isEventsMap ? "min-w-0 flex-1" : "min-w-0"}>
-          <CategoryFilter
-            activeCategory={activeCategory}
-            categories={categories}
-            isEventsMap={isEventsMap}
-            onCategorySelect={onCategorySelect}
-          />
-          </div>
-          {isEventsMap && today && onDateChange ? <EventDateFilter value={selectedDate} today={today} isMobile={isMobile} onChange={onDateChange} /> : null}
+          {isEventsMap && isMobile ? (
+            <EventCategoryDropdown
+              activeCategory={activeCategory}
+              categories={categories}
+              onCategorySelect={onCategorySelect}
+            />
+          ) : (
+            <CategoryFilter
+              activeCategory={activeCategory}
+              categories={categories}
+              isEventsMap={isEventsMap}
+              onCategorySelect={onCategorySelect}
+            />
+          )}
+          {isEventsMap && today && onDateChange ? (
+            <EventDateFilter value={selectedDate} today={today} isMobile={isMobile} onChange={onDateChange} />
+          ) : null}
         </div>
       </div>
     </div>

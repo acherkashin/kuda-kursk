@@ -1,3 +1,4 @@
+import { EventMarkerOverlay } from "./EventMarkerOverlay";
 import maplibregl, { type GeoJSONSource, type MapLayerMouseEvent } from "maplibre-gl";
 import { ShrinkIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -213,7 +214,6 @@ export function KurskMap({
   const previousActivePlaceIdRef = useRef<string | number | null>(null);
   const hoveredPlaceIdRef = useRef<string | number | null>(null);
   const handledFitBoundsRequestIdRef = useRef<number | null>(null);
-  const scheduleMarkerLayoutUpdateRef = useRef<(() => void) | null>(null);
   const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
 
   placeByIdRef.current = new Map(places.map((place) => [String(place.id), place]));
@@ -305,7 +305,6 @@ export function KurskMap({
       createMapMarkerPoints(targetMap, nextPlaces),
       {
         maxOffset: isMobile ? 136 : 204,
-        ...(isEventsMap ? { anchorStrength: 0.04, iterations: 40, maxOverlapRatio: 0 } : {}),
         previousLayout: markerLayoutByIdRef.current
       }
     );
@@ -389,6 +388,9 @@ export function KurskMap({
     const container = containerRef.current;
     const map = new maplibregl.Map({
       container,
+      ...(isEventsMap && window.matchMedia("(pointer: coarse)").matches
+        ? { pixelRatio: Math.min(window.devicePixelRatio, 2) }
+        : {}),
       style: mapConfig.styleUrl,
       center: mapConfig.center,
       zoom: zoom ?? mapConfig.zoom,
@@ -400,6 +402,10 @@ export function KurskMap({
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     map.on("load", () => {
+      if (isEventsMap) {
+        setMapState("ready");
+        return;
+      }
       if (!map.hasImage(DEFAULT_PLACE_MARKER_IMAGE_ID)) {
         map.addImage(DEFAULT_PLACE_MARKER_IMAGE_ID, createDefaultMarkerImage(), { pixelRatio: MARKER_IMAGE_PIXEL_RATIO });
       }
@@ -499,7 +505,7 @@ export function KurskMap({
   useEffect(() => {
     const map = mapRef.current;
 
-    if (!map) {
+    if (!map || isEventsMap) {
       return;
     }
 
@@ -537,7 +543,7 @@ export function KurskMap({
   useEffect(() => {
     const map = mapRef.current;
 
-    if (!map || mapState !== "ready") {
+    if (!map || isEventsMap || mapState !== "ready") {
       return;
     }
 
@@ -553,16 +559,11 @@ export function KurskMap({
       });
     };
 
-    scheduleMarkerLayoutUpdateRef.current = scheduleMarkerLayoutUpdate;
     scheduleMarkerLayoutUpdate();
     map.on("zoom", scheduleMarkerLayoutUpdate);
     map.on("resize", scheduleMarkerLayoutUpdate);
 
     return () => {
-      if (scheduleMarkerLayoutUpdateRef.current === scheduleMarkerLayoutUpdate) {
-        scheduleMarkerLayoutUpdateRef.current = null;
-      }
-
       if (frameId !== null) {
         window.cancelAnimationFrame(frameId);
       }
@@ -612,7 +613,7 @@ export function KurskMap({
   useEffect(() => {
     const map = mapRef.current;
 
-    if (!map || mapState !== "ready") {
+    if (!map || isEventsMap || mapState !== "ready") {
       return;
     }
 
@@ -622,7 +623,7 @@ export function KurskMap({
   useEffect(() => {
     const map = mapRef.current;
 
-    if (!map || mapState !== "ready") {
+    if (!map || isEventsMap || mapState !== "ready") {
       return;
     }
 
@@ -696,7 +697,9 @@ export function KurskMap({
           <ShrinkIcon aria-hidden="true" size={20} />
         </IconButton>
       </div>
-      <div aria-label={isEventsMap ? "Мероприятия на карте" : "Места на карте"}>
+      {isEventsMap && mapState === "ready" && mapRef.current ? (
+        <EventMarkerOverlay map={mapRef.current} places={places} activePlace={activePlace} onPlaceSelect={onPlaceSelect} />
+      ) : <div aria-label={isEventsMap ? "Мероприятия на карте" : "Места на карте"}>
         {places.map((place) => (
           <button
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-20 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:tracking-[-0.01em]"
@@ -710,7 +713,7 @@ export function KurskMap({
               : `${getPlaceName(place)}${place.properties.eventMarkerLabel ? `, ${String(place.properties.eventMarkerLabel)}` : ""}`}
           </button>
         ))}
-      </div>
+      </div>}
       {mapState !== "ready" ? <MapFallback state={mapState === "error" ? "error" : "loading"} /> : null}
     </section>
   );
