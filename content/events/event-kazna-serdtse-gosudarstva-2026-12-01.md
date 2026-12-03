@@ -2,7 +2,7 @@
 title: "Казна – сердце государства"
 category: "culture"
 dates: [{"date":"2026-12-01","endDate":"2026-12-20"}]
-price: null
+price: "Вход свободный"
 booking: null
 address: "Курск, улица Луначарского, 6 · Курский областной краеведческий музей"
 coordinates: [36.19156,51.727672]
