@@ -1,9 +1,9 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 
 type IconButtonSize = "sm" | "md" | "lg";
 type IconButtonVariant = "default" | "overlay" | "primary";
 
-type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+type IconButtonProps = ComponentPropsWithRef<"button"> & {
   size?: IconButtonSize;
   variant?: IconButtonVariant;
   isActive?: boolean;

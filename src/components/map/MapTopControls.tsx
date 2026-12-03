@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
-import { CalendarDaysIcon, InfoIcon, SearchIcon } from "lucide-react";
-import { Button } from "../ui/Button";
+import { type Ref, useCallback, useEffect, useId, useRef, useState } from "react";
+import { CalendarDaysIcon, InfoIcon, MapPinIcon, SearchIcon } from "lucide-react";
+import { EVENTS_MAP_SLUG } from "../../domain/mapCatalog";
 import { IconButton } from "../ui/IconButton";
+import { SegmentedNav } from "../ui/SegmentedNav";
 import { CategoryFilter, type CategoryFilterItem } from "../filters/CategoryFilter";
 import { SearchBox } from "../filters/SearchBox";
 import { MapLogo } from "./MapLogo";
 
 type SearchMode = "brand" | "search";
+
+const mapNavigationItems = [
+  { label: "Места", to: "/maps/main", icon: MapPinIcon },
+  { label: "Мероприятия", to: `/maps/${EVENTS_MAP_SLUG}`, icon: CalendarDaysIcon }
+];
 
 type MapTopControlsProps = {
   query: string;
@@ -16,8 +22,8 @@ type MapTopControlsProps = {
   onQueryChange: (value: string) => void;
   onQueryReset: () => void;
   onBackToMain?: (() => void) | undefined;
-  onEventsOpen?: (() => void) | undefined;
   isEventsMap?: boolean | undefined;
+  showMapNavigation?: boolean;
   onAboutOpen: () => void;
   isAboutOpen?: boolean;
   categories: readonly CategoryFilterItem[];
@@ -30,14 +36,14 @@ function getIsMobileViewport() {
     return false;
   }
 
-  return window.matchMedia("(max-width: 700px)").matches;
+  return window.matchMedia("(width < 701px)").matches;
 }
 
 function useIsMobileViewport() {
   const [isMobile, setIsMobile] = useState(getIsMobileViewport);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 700px)");
+    const mediaQuery = window.matchMedia("(width < 701px)");
     const handleChange = () => setIsMobile(mediaQuery.matches);
 
     handleChange();
@@ -51,14 +57,36 @@ function useIsMobileViewport() {
   return isMobile;
 }
 
-function BrandActions({ isAboutOpen, onAboutOpen, onSearchOpen }: { isAboutOpen: boolean; onAboutOpen: () => void; onSearchOpen?: () => void }) {
+type BrandActionsProps = {
+  isAboutOpen: boolean;
+  onAboutOpen: () => void;
+  onSearchOpen?: (() => void) | undefined;
+  searchTriggerRef?: Ref<HTMLButtonElement>;
+  searchPanelId?: string;
+  isSearchOpen?: boolean;
+  touchSize?: boolean;
+};
+
+function BrandActions({
+  isAboutOpen, onAboutOpen, onSearchOpen, searchTriggerRef, searchPanelId, isSearchOpen, touchSize = false
+}: BrandActionsProps) {
+  const size = touchSize ? "lg" : "sm";
+
   return (
-    <span className="flex flex-none items-center gap-2">
-      <IconButton size="sm" type="button" aria-label="О проекте" aria-pressed={isAboutOpen} isActive={isAboutOpen} onClick={onAboutOpen}>
+    <span className={`flex flex-none items-center ${touchSize ? "gap-0.5" : "gap-2"}`}>
+      <IconButton size={size} type="button" aria-label="О проекте" aria-pressed={isAboutOpen} isActive={isAboutOpen} onClick={onAboutOpen}>
         <InfoIcon aria-hidden="true" size={18} />
       </IconButton>
       {onSearchOpen ? (
-        <IconButton size="sm" type="button" aria-label="Открыть поиск" onClick={onSearchOpen}>
+        <IconButton
+          ref={searchTriggerRef}
+          size={size}
+          type="button"
+          aria-label={isSearchOpen ? "Свернуть поиск" : "Открыть поиск"}
+          aria-expanded={isSearchOpen}
+          aria-controls={searchPanelId}
+          onClick={onSearchOpen}
+        >
           <SearchIcon aria-hidden="true" size={18} />
         </IconButton>
       ) : null}
@@ -126,15 +154,18 @@ export function MapTopControls({
   onAboutOpen,
   onBackToMain,
   onCategorySelect,
-  onEventsOpen,
   onQueryChange,
   onQueryReset,
   query,
+  showMapNavigation = false,
   subtitle,
   title
 }: MapTopControlsProps) {
   const [mobileMode, setMobileMode] = useState<SearchMode>("brand");
   const isMobile = useIsMobileViewport();
+  const isMobileSearchOpen = isMobile && mobileMode === "search";
+  const searchTriggerRef = useRef<HTMLButtonElement>(null);
+  const searchPanelId = useId();
 
   const openSearch = useCallback(() => {
     setMobileMode("search");
@@ -142,6 +173,7 @@ export function MapTopControls({
 
   const closeSearch = useCallback(() => {
     setMobileMode("brand");
+    searchTriggerRef.current?.focus();
   }, []);
 
   const handleEscape = useCallback(() => {
@@ -153,10 +185,54 @@ export function MapTopControls({
     closeSearch();
   }, [closeSearch, onQueryReset, query]);
 
+  const toggleSearch = () => {
+    if (isMobileSearchOpen) {
+      if (query.trim()) onQueryReset();
+      closeSearch();
+      return;
+    }
+
+    openSearch();
+  };
+
+  const containerClass = showMapNavigation ? "@container w-[900px]" : "w-fit";
+
   return (
-    <div className="map-top-ui fixed top-[max(16px,env(safe-area-inset-top))] left-[max(16px,env(safe-area-inset-left))] z-3 w-fit max-w-[min(980px,calc(100vw-476px))] max-[1120px]:max-w-[calc(100vw-32px)] max-[700px]:top-[max(12px,env(safe-area-inset-top))] max-[700px]:right-[max(12px,env(safe-area-inset-right))] max-[700px]:left-[max(12px,env(safe-area-inset-left))] max-[700px]:w-auto max-[700px]:max-w-none">
+    <div className={`map-top-ui fixed top-[max(16px,env(safe-area-inset-top))] left-[max(16px,env(safe-area-inset-left))] z-3 max-w-[min(980px,calc(100vw-476px))] max-[1120px]:max-w-[calc(100vw-32px)] max-[701px]:top-[max(12px,env(safe-area-inset-top))] max-[701px]:right-[max(12px,env(safe-area-inset-right))] max-[701px]:left-[max(12px,env(safe-area-inset-left))] max-[701px]:w-auto max-[701px]:max-w-none ${containerClass}`}>
       <div className="min-w-0 max-w-full">
-        {isMobile ? (
+        {showMapNavigation ? (
+          <header className="grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-2 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-rest)] @max-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[701px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[701px]:gap-1 max-[701px]:p-1">
+            <MapLogo logoSrc={logo} title={title} subtitle={subtitle} variant="header" />
+            <SegmentedNav label="Разделы карты" items={mapNavigationItems} />
+            <BrandActions
+              isAboutOpen={isAboutOpen}
+              onAboutOpen={onAboutOpen}
+              onSearchOpen={isMobile ? toggleSearch : undefined}
+              searchTriggerRef={searchTriggerRef}
+              searchPanelId={searchPanelId}
+              isSearchOpen={isMobileSearchOpen}
+              touchSize={isMobile}
+            />
+            <div
+              aria-label="Поиск"
+              className="min-w-0 @max-[480px]:col-span-full max-[701px]:col-span-full"
+              hidden={isMobile && !isMobileSearchOpen}
+              id={searchPanelId}
+              role="search"
+            >
+              <SearchBox
+                autoFocus={isMobileSearchOpen}
+                isEventsMap={isEventsMap}
+                onChange={onQueryChange}
+                onEmptyAction={isMobile ? closeSearch : undefined}
+                onEscape={isMobile ? handleEscape : undefined}
+                onReset={onQueryReset}
+                value={query}
+                variant="inset"
+              />
+            </div>
+          </header>
+        ) : isMobile ? (
           mobileMode === "brand" ? (
             <BrandBar
               isAboutOpen={isAboutOpen}
@@ -192,13 +268,7 @@ export function MapTopControls({
             </section>
           </div>
         )}
-        <div className={onEventsOpen ? "mt-1.5 flex items-center gap-2" : undefined}>
-          {onEventsOpen ? (
-            <Button className="shrink-0 shadow-[var(--shadow-rest)]" onClick={onEventsOpen} shape="pill" type="button">
-              <CalendarDaysIcon aria-hidden="true" size={16} />
-              Мероприятия
-            </Button>
-          ) : null}
+        <div className={showMapNavigation ? "mt-0.5" : undefined}>
           <CategoryFilter
             activeCategory={activeCategory}
             categories={categories}

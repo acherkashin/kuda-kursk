@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isEventCategorySlug, type EventCategorySlug } from "../../domain/events";
 import { FilterChip } from "../ui/FilterChip";
+
+const eventCategoryEmoji = {
+  sport: "🏅",
+  restaurant: "🍽️",
+  culture: "🎭",
+  excursion: "🧭"
+} satisfies Record<EventCategorySlug, string>;
 
 export type CategoryFilterItem = {
   slug: string;
@@ -50,18 +58,29 @@ export function CategoryFilter({ activeCategory, categories, isEventsMap = false
     <nav className="relative min-w-0 max-w-full" aria-label={isEventsMap ? "Категории мероприятий" : "Категории мест"} data-testid="category-filter">
       <div
         ref={scrollRef}
-        className="flex h-11 max-w-full touch-pan-x items-center gap-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={`flex h-11 max-w-full touch-pan-x items-center overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${isEventsMap ? "gap-1" : "gap-1.5"}`}
         onScroll={updateOverflowState}
       >
-        {categories.map((category) => (
-          <FilterChip
-            key={category.slug}
-            isSelected={activeCategory === category.slug}
-            onClick={() => onCategorySelect(category.slug)}
-          >
-            {category.label}
-          </FilterChip>
-        ))}
+        {categories.map(({ slug, label }) => {
+          const emoji = isEventsMap && isEventCategorySlug(slug) ? eventCategoryEmoji[slug] : undefined;
+
+          return (
+            <FilterChip
+              compact={Boolean(emoji)}
+              key={slug}
+              isSelected={activeCategory === slug}
+              onClick={() => onCategorySelect(slug)}
+              onFocus={(event) => {
+                if (event.currentTarget.matches(":focus-visible")) {
+                  event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }
+              }}
+            >
+              {emoji ? <span aria-hidden="true">{emoji}</span> : null}
+              {label}
+            </FilterChip>
+          );
+        })}
       </div>
       {canScrollForward ? (
         <span

@@ -1,17 +1,47 @@
+import type { ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
+import { MemoryRouter, useLocation } from "react-router";
 import { eventCategories } from "../../domain/events";
+import { EVENTS_MAP_SLUG, mainMap } from "../../domain/mapCatalog";
 import { MapTopControls } from "./MapTopControls";
+
+const mainCategories = [{ slug: "chalet", label: "🏡 Шале" }];
+const mobileViewport = { viewport: { value: "mobile1", isRotated: false } };
+
+function MapNavigationPreview(args: ComponentProps<typeof MapTopControls>) {
+  const { pathname } = useLocation();
+  const isEventsMap = pathname === `/maps/${EVENTS_MAP_SLUG}`;
+
+  return (
+    <MapTopControls
+      {...args}
+      activeCategory={isEventsMap ? args.activeCategory : null}
+      categories={isEventsMap ? eventCategories : mainCategories}
+      isEventsMap={isEventsMap}
+      subtitle={isEventsMap ? "Афиша Курской области" : mainMap.description}
+    />
+  );
+}
 
 const meta = {
   title: "Map/Map Top Controls",
   component: MapTopControls,
   parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story, { args }) => (
+      <MemoryRouter initialEntries={[args.isEventsMap ? `/maps/${EVENTS_MAP_SLUG}` : "/maps/main"]}>
+        <Story />
+      </MemoryRouter>
+    )
+  ],
+  render: (args) => <MapNavigationPreview {...args} />,
   args: {
-    logo: "/brand/kuda-v-kurske-logo-128.webp",
-    title: "Куда в Курске",
-    subtitle: "Путеводитель для местных",
-    categories: [{ slug: "chalet", label: "🏡 Шале" }],
+    logo: mainMap.logo,
+    title: mainMap.title,
+    subtitle: mainMap.description,
+    categories: mainCategories,
+    showMapNavigation: true,
     activeCategory: null,
     query: "",
     onAboutOpen: fn(),
@@ -24,17 +54,26 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const EventsEntry: Story = {
-  args: { onEventsOpen: fn() }
-};
+export const PlacesMap: Story = {};
 
-export const EventsMap: Story = {
+export const EventsMap = {
   args: {
-    title: "Мероприятия",
     subtitle: "Афиша Курской области",
     categories: eventCategories,
     activeCategory: "restaurant",
-    isEventsMap: true,
-    onBackToMain: fn()
+    isEventsMap: true
+  }
+} satisfies Story;
+
+export const MobileEventsMap: Story = {
+  args: EventsMap.args,
+  globals: mobileViewport
+};
+
+export const MobileSearch: Story = {
+  ...MobileEventsMap,
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.queryByRole("button", { name: "Открыть поиск" });
+    if (trigger) await userEvent.click(trigger);
   }
 };

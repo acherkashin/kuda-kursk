@@ -7,9 +7,10 @@ type SearchBoxProps = {
   className?: string;
   emptyActionLabel?: string;
   isEventsMap?: boolean | undefined;
-  onEscape?: () => void;
-  onEmptyAction?: () => void;
+  onEscape?: (() => void) | undefined;
+  onEmptyAction?: (() => void) | undefined;
   value: string;
+  variant?: "standalone" | "inset";
   onChange: (value: string) => void;
   onReset: () => void;
 };
@@ -21,6 +22,7 @@ export function SearchBox({
   isEventsMap = false,
   onEmptyAction,
   onEscape,
+  variant = "standalone",
   value,
   onChange,
   onReset
@@ -30,6 +32,11 @@ export function SearchBox({
   const showAction = hasValue || Boolean(onEmptyAction);
   const actionLabel = hasValue ? "Сбросить поиск" : emptyActionLabel;
   const handleAction = hasValue ? onReset : onEmptyAction;
+  const surfaceClass = variant === "inset"
+    ? "h-11 border-transparent bg-[var(--color-surface-lower)]"
+    : "h-12 border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-rest)]";
+  const placePlaceholder = variant === "inset" ? "Поиск по местам" : "Найти место, улицу или район...";
+  const eventPlaceholder = variant === "inset" ? "Поиск по мероприятиям" : "Найти мероприятие или площадку...";
 
   useEffect(() => {
     if (autoFocus) {
@@ -46,7 +53,7 @@ export function SearchBox({
 
   return (
     <div
-      className={`grid h-12 grid-cols-[auto_1fr_auto] items-center gap-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-[15px] text-[var(--color-muted)] shadow-[var(--shadow-rest)] transition-[box-shadow,border-color] duration-150 focus-within:border-[var(--color-accent)] focus-within:shadow-[var(--shadow-focus)] max-[520px]:gap-2 max-[520px]:px-2.5 ${className}`}
+      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 text-[15px] text-[var(--color-muted)] transition-[box-shadow,border-color] duration-150 focus-within:border-[var(--color-accent)] focus-within:shadow-[var(--shadow-focus)] max-[520px]:gap-2 max-[520px]:px-2.5 ${surfaceClass} ${className}`}
     >
       <SearchIcon aria-hidden="true" size={18} />
       <input
@@ -56,7 +63,7 @@ export function SearchBox({
         role="searchbox"
         type="text"
         value={value}
-        placeholder={isEventsMap ? "Найти мероприятие или площадку..." : "Найти место, улицу или район..."}
+        placeholder={isEventsMap ? eventPlaceholder : placePlaceholder}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
       />

@@ -9,15 +9,17 @@ export type PublicMapConfig = {
   dataPath: string;
 };
 
+export const mainMap = {
+  slug: "main",
+  title: "Куда в Курске",
+  description: "Путеводитель для местных",
+  logo: "/brand/kuda-v-kurske-logo-128.webp",
+  dataPath: "/data/main-map.json"
+} as const satisfies PublicMapConfig;
+
 // Карты, исходные геоданные которых хранятся в public/data.
 export const mapCatalog = [
-  {
-    slug: "main",
-    title: "Куда в Курске",
-    description: "Путеводитель для местных",
-    logo: "/brand/kuda-v-kurske-logo-128.webp",
-    dataPath: "/data/main-map.json"
-  },
+  mainMap,
   {
     slug: "dozapravka",
     title: "Дозаправка",

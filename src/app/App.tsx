@@ -18,7 +18,7 @@ import { loadPlaces } from "../data/loadPlaces";
 import type { AnalyticsConsent as AnalyticsConsentRecord } from "../domain/analyticsEvents";
 import type { PwaInstallAnalyticsSource } from "../domain/analyticsEvents";
 import { isEventCategorySlug } from "../domain/events";
-import { EVENTS_MAP_SLUG, findMapBySlug, getMapPageTitle } from "../domain/mapCatalog";
+import { EVENTS_MAP_SLUG, findMapBySlug, getMapPageTitle, mainMap } from "../domain/mapCatalog";
 import { formatMapZoom, MAP_ZOOM_SEARCH_PARAM, parseMapZoom } from "../domain/mapUrlState";
 import {
   filterPlacesByCategory,
@@ -73,6 +73,7 @@ export function App() {
   const isAboutOpen = searchParams.has("about");
   const currentMap = useMemo(() => findMapBySlug(slug), [slug]);
   const isEventsMap = currentMap?.slug === EVENTS_MAP_SLUG;
+  const showMapNavigation = currentMap?.slug === mainMap.slug || isEventsMap;
   const currentLoad = mapLoad && mapLoad.slug === currentMap?.slug ? mapLoad : null;
   const loadState = currentLoad ? "error" in currentLoad ? "error" : "ready" : "loading";
   const places = currentLoad && "places" in currentLoad ? currentLoad.places : EMPTY_PLACES;
@@ -392,10 +393,6 @@ export function App() {
     navigate("/maps/main");
   }, [navigate]);
 
-  const handleEventsOpen = useCallback(() => {
-    navigate(`/maps/${EVENTS_MAP_SLUG}`);
-  }, [navigate]);
-
   const handleQueryChange = useCallback(
     (value: string) => {
       setQuery(value);
@@ -481,7 +478,7 @@ export function App() {
           <MapTopControls
             activeCategory={activeCategory}
             categories={availableCategories}
-            title={currentMap.title}
+            title={showMapNavigation ? mainMap.title : currentMap.title}
             subtitle={currentMap.description}
             logo={currentMap.logo}
             isAboutOpen={isAboutOpen}
@@ -490,8 +487,8 @@ export function App() {
             onAboutOpen={handleAboutOpen}
             onQueryChange={handleQueryChange}
             onQueryReset={() => handleQueryChange("")}
-            onBackToMain={currentMap.slug !== "main" ? handleBackToMain : undefined}
-            onEventsOpen={currentMap.slug === "main" ? handleEventsOpen : undefined}
+            onBackToMain={showMapNavigation ? undefined : handleBackToMain}
+            showMapNavigation={showMapNavigation}
             onCategorySelect={handleCategorySelect}
           />
           {loadState === "ready" ? (
