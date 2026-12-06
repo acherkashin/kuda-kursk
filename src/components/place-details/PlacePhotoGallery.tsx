@@ -112,7 +112,7 @@ export function PlacePhotoGallery({ photos, placeId, title, onClose }: PlacePhot
         className="pointer-events-none absolute inset-0 scale-110 bg-cover bg-center saturate-[0.72] blur-2xl"
         style={{ backgroundImage: `url(${JSON.stringify(activePhotoSrc)})` }}
       />
-      <div className="pointer-events-none absolute inset-0 bg-[rgba(50,34,22,0.32)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[rgba(24,24,27,0.32)]" />
 
       <motion.img
         key={activePhoto.src}

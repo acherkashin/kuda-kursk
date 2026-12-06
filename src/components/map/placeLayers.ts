@@ -55,7 +55,7 @@ export function addPlaceLayers(map: Map) {
       id: "event-marker-dates", type: "symbol", source: PLACE_SOURCE_ID,
       filter: ["has", "eventMarkerLabel"],
       layout: { "text-field": ["get", "eventMarkerLabel"], "text-font": ["Noto Sans Bold"], "text-size": 9, "text-offset": [0, -3.1], "text-anchor": "bottom", "text-allow-overlap": true, "text-ignore-placement": true, "icon-image": EVENT_DATE_BADGE_IMAGE_ID, "icon-text-fit": "both", "icon-text-fit-padding": [1, 3, 1, 3], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": MARKER_SORT_KEY },
-      paint: { "text-color": "#1A1410" }
+      paint: { "text-color": "#18181B" }
     });
   }
 

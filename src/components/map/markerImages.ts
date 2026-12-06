@@ -13,9 +13,9 @@ export function createEventDateBadgeImage(): ImageData {
   const context = canvas.getContext("2d");
   if (!context) return new ImageData(48, 28);
   drawRoundedRect(context, 1, 1, 46, 26, 13);
-  context.fillStyle = "#FDFAF6";
+  context.fillStyle = "#FFFFFF";
   context.fill();
-  context.strokeStyle = "#E0D8CE";
+  context.strokeStyle = "#E4E4E7";
   context.lineWidth = 2;
   context.stroke();
   return context.getImageData(0, 0, 48, 28);
@@ -39,7 +39,7 @@ export function createDefaultMarkerImage(): ImageData {
 }
 
 export function createActiveDefaultMarkerImage(): ImageData {
-  return createDefaultMarkerImageWithFrame("#C4571A", "rgba(196, 87, 26, 0.28)");
+  return createDefaultMarkerImageWithFrame("#2563EB", "rgba(37, 99, 235, 0.28)");
 }
 
 function createDefaultMarkerImageWithFrame(strokeColor: string, glowColor?: string): ImageData {
@@ -66,7 +66,7 @@ export function createMarkerImageData(image: HTMLImageElement): ImageData {
 }
 
 export function createActiveMarkerImageData(image: HTMLImageElement): ImageData {
-  return createMarkerImageDataWithFrame(image, { glowColor: "rgba(196, 87, 26, 0.28)", strokeColor: "#C4571A" });
+  return createMarkerImageDataWithFrame(image, { glowColor: "rgba(37, 99, 235, 0.28)", strokeColor: "#2563EB" });
 }
 
 function createMarkerImageDataWithFrame(

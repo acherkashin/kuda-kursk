@@ -12,7 +12,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="relative min-h-dvh overflow-hidden bg-[var(--color-page)] bg-[linear-gradient(135deg,#f2ede6,#e8dfd4)]">
+      <div className="relative min-h-dvh overflow-hidden bg-[var(--color-page)] bg-[linear-gradient(135deg,var(--color-page),var(--color-line))]">
         <Story />
       </div>
     )

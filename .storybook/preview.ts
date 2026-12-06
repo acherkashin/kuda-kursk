@@ -6,11 +6,14 @@ const preview: Preview = {
   parameters: {
     actions: { argTypesRegex: "^on[A-Z].*" },
     backgrounds: {
-      default: "Кремовый фон",
+      default: "Фон страницы",
+      // Значения должны быть конкретными цветами: тулбар Storybook рисует
+      // из них свотчи, var() в свотчах не работает.
+      // Синхронизировать с токенами :root в src/styles/index.css.
       values: [
-        { name: "Кремовый фон", value: "#F2EDE6" },
-        { name: "Поверхность", value: "#FDFAF6" },
-        { name: "Белый", value: "#FFFFFF" }
+        { name: "Фон страницы", value: "#F5F6F7" },
+        { name: "Поверхность", value: "#FFFFFF" },
+        { name: "Поверхность (ниже)", value: "#F4F4F5" }
       ]
     },
     controls: {

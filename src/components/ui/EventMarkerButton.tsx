@@ -15,7 +15,7 @@ export function EventMarkerButton({ id, name, label, date, thumbnail, selected, 
   return (
     <button type="button" data-event-marker={id} data-testid="map-place-control"
       aria-label={label} aria-pressed={selected}
-      className="group pointer-events-auto absolute -top-7 -left-7 size-14 cursor-pointer rounded-xl border-2 border-white bg-stone-200 [translate:var(--marker-offset)] transition-[translate] duration-200 ease-out select-none hover:border-[var(--color-accent)] focus-visible:outline-2 aria-pressed:border-[var(--color-accent)] motion-reduce:transition-none"
+      className="group pointer-events-auto absolute -top-7 -left-7 size-14 cursor-pointer rounded-xl border-2 border-white bg-zinc-200 [translate:var(--marker-offset)] transition-[translate] duration-200 ease-out select-none hover:border-[var(--color-accent)] focus-visible:outline-2 aria-pressed:border-[var(--color-accent)] motion-reduce:transition-none"
       onPointerDown={onPointerDown}
       onClick={onClick}>
       {thumbnail && <img alt="" draggable={false} src={thumbnail} onError={event => { event.currentTarget.hidden = true; }} decoding="async" className="pointer-events-none size-full rounded-[9px] object-cover" />}

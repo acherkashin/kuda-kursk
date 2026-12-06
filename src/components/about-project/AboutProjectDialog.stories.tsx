@@ -10,7 +10,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="min-h-dvh bg-[var(--color-page)] bg-[radial-gradient(circle_at_28%_22%,rgba(196,87,26,0.10),transparent_24%),linear-gradient(135deg,#f2ede6,#e8dfd4)]">
+      <div className="min-h-dvh bg-[var(--color-page)] bg-[radial-gradient(circle_at_28%_22%,color-mix(in_srgb,var(--color-accent)_10%,transparent),transparent_24%),linear-gradient(135deg,var(--color-page),var(--color-line))]">
         <Story />
       </div>
     )
