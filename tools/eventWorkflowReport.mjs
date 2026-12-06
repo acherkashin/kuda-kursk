@@ -237,7 +237,8 @@ function repeatedSkipReasons(posts) {
   const grouped = new Map();
   for (const post of posts) {
     if (post.kind !== "skip" || !post.steps.length) continue;
-    const reason = post.steps.join(" ").replace(/\s+/gu, " ").trim();
+    const reason = post.steps.map((step) => typeof step === "string" ? step : step.note ?? step.action ?? "")
+      .join(" ").replace(/\s+/gu, " ").trim();
     const matching = grouped.get(reason) ?? [];
     matching.push(post);
     grouped.set(reason, matching);
