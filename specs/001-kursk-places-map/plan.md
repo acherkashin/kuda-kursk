@@ -48,6 +48,8 @@
 
 **Deployment**: проект публикуется через GitHub Actions workflow в GitHub Pages от push в ветку `main`. Build получает `VITE_CARTO_BASEMAP_API_KEY` из repository secret `CARTO_BASEMAP_API_KEY`, поэтому значение не попадает в исходники, хотя остаётся доступным браузеру в tile-запросах. Отдельный workflow PR-проверок запускает полный регрессионный набор (`pnpm typecheck`, `pnpm test:unit`, `pnpm build`, `pnpm test:e2e`) на pull request, ручной `workflow_dispatch` и каждый push в `main`, чтобы новые коммиты основной ветки проходили Playwright e2e до дальнейшей ручной проверки релиза. Custom domain репозитория — `kudakursk.ru`; DNS-зона обслуживается Selectel и должна указывать apex-домен на GitHub Pages A-записи, а `www` — CNAME на `acherkashin.github.io`. Vite `base` равен `/`; локальные public assets, JSON-данные, MapLibre style, PWA manifest и service worker должны строить URL с учётом `import.meta.env.BASE_URL`, чтобы SPA работала от корня домена.
 
+Задание `build` загружает артефакт с номером попытки в имени. Задание `deploy` запускается после завершения `build` через `needs` и получает имя от задания сборки. При временной ошибке публикации можно повторить только `deploy`, пока артефакт доступен.
+
 ## Проверка конституции
 
 *GATE: должно пройти до Phase 0 research. Повторно проверено после Phase 1 design.*

@@ -243,6 +243,7 @@
 
 - [X] T102 Настроить `base: "/kuda-kursk/"` в `vite.config.ts`, сделать manifest, service worker fallback и runtime cache данных совместимыми с project pages; добавить helper `src/services/publicPath.ts` и применить его к локальным public-путям данных, карты, изображений, логотипов и `/sw.js`.
 - [X] T103 Добавить workflow `.github/workflows/deploy-pages.yml` для деплоя `dist` через GitHub Actions (`pnpm install --frozen-lockfile`, `pnpm build`, `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages`) при push в ветку `main`.
+- [X] T221 Разнести загрузку артефакта и публикацию Pages по заданиям `build` и `deploy`. Передавать имя артефакта с номером попытки через выход задания сборки. Локально проверены YAML, зависимость заданий и production-сборка `pnpm build`.
 - [X] T104 Обновить контракт PWA и план фичи под base-aware GitHub Pages deployment; выпускать `dist/404.html` как копию `dist/index.html` для прямых SPA-ссылок на GitHub Pages. Проверка: `pnpm typecheck`, `pnpm build`, локальная проверка production preview путей `/kuda-kursk/`, `/kuda-kursk/maps/main`, `/kuda-kursk/maps/dozapravka` и неизвестного slug; новое тестовое покрытие не добавлялось.
 
 ---
