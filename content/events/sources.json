@@ -34,7 +34,7 @@
   { "platform": "telegram", "url": "https://t.me/donutbrew", "categories": ["restaurant"] },
   { "platform": "telegram", "url": "https://t.me/fornomio", "categories": ["restaurant"] },
   { "platform": "telegram", "url": "https://t.me/dakursk", "categories": ["sport", "restaurant", "culture", "excursion"], "isEventDigest": true },
-  { "platform": "telegram", "url": "https://t.me/morsmagazine", "categories": ["restaurant"] },
+  { "platform": "telegram", "url": "https://t.me/morsmagazine", "categories": ["culture", "restaurant"], "isEventDigest": true, "instruction": "Рассматривай публикации с датами, периодами и расписанием как возможные анонсы афиши. Проверяй подписи и изображения альбомов: там могут быть даты и условия, отсутствующие в тексте. Для каждого события ищи оригинальный анонс организатора или площадки; если он доступен и подтверждает то же событие, используй его как announcement и источник названия, даты и условий. Публикацию Морс оставляй источником изображения, если именно из неё взято фото." },
   { "platform": "telegram", "url": "https://t.me/speakingkursk", "categories": ["culture"] },
   { "platform": "telegram", "url": "https://t.me/standup_kursk", "categories": ["culture"] },
   { "platform": "telegram", "url": "https://t.me/museumkursk", "categories": ["culture", "excursion"] },
