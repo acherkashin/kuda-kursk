@@ -6,7 +6,7 @@ price: "200 ₽"
 booking: {"url":"https://vmuzey.com/event/chas-muzyki","label":"Купить билет"}
 address: "Курск, ул. Радищева, 85"
 coordinates: [36.190596,51.745878]
-announcement: "https://t.me/welcomekursk/14223"
+announcement: "https://t.me/deinekagallery_kursk/2395"
 coverSource: "https://t.me/welcomekursk/14223"
 coverReference: "https://t.me/welcomekursk/14223"
 locationSource: "https://vmuzey.com/event/chas-muzyki"
