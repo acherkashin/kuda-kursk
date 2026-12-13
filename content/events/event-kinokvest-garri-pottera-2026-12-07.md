@@ -2,12 +2,12 @@
 title: "Новогодний киноквест в стиле «Гарри Поттера»"
 category: "culture"
 venue: "Дирекция по кинопоказу"
-dates: [{"date":"2026-12-07","endDate":"2026-12-25"},{"date":"2027-01-11","endDate":"2027-01-22"}]
+dates: [{"date":"2026-12-11","endDate":"2026-12-25"},{"date":"2027-01-11","endDate":"2027-01-22"}]
 price: "350 ₽"
 booking: {"label":"Купить билет","url":"https://quicktickets.ru/kursk-direkciya-po-kinopokazu-i-pkmm/s248"}
 address: "Курск, улица Зелёная, 32"
 coordinates: [36.157909, 51.730764]
-announcement: "https://vk.ru/wall-73692990_11513"
+announcement: "https://vk.ru/wall-73692990_11540"
 locationSource: "https://yandex.com/maps/8/kursk/house/zelyonaya_ulitsa_32/Z08YdwJnQEUOQFtrfXtycXtlZw%3D%3D/"
 coverSource: "https://vk.ru/wall-73692990_11497"
 coverReference: "https://vk.ru/wall-73692990_11497"
