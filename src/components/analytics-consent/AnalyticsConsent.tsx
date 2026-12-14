@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { CheckIcon, XIcon } from "lucide-react";
 import type { AnalyticsConsent as AnalyticsConsentRecord, AnalyticsConsentStatus } from "../../domain/analyticsEvents";
-import { ANALYTICS_CONSENT_STORAGE_KEY, ANALYTICS_POLICY_VERSION } from "../../domain/analyticsEvents";
+import { ANALYTICS_POLICY_VERSION } from "../../domain/analyticsEvents";
+import { storeAnalyticsConsent } from "../../services/analytics/analyticsConsentStorage";
 import { Button } from "../ui/Button";
 
 type AnalyticsConsentProps = {
@@ -16,29 +17,6 @@ function createConsent(status: AnalyticsConsentStatus): AnalyticsConsentRecord {
     policyVersion: ANALYTICS_POLICY_VERSION,
     updatedAt: new Date().toISOString()
   };
-}
-
-export function readStoredAnalyticsConsent(): AnalyticsConsentRecord | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  const raw = window.localStorage.getItem(ANALYTICS_CONSENT_STORAGE_KEY);
-
-  if (!raw) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as AnalyticsConsentRecord;
-    return parsed.status === "accepted" || parsed.status === "rejected" ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-export function storeAnalyticsConsent(consent: AnalyticsConsentRecord) {
-  window.localStorage.setItem(ANALYTICS_CONSENT_STORAGE_KEY, JSON.stringify(consent));
 }
 
 export function AnalyticsConsent({ consent, isSuppressed = false, onChange }: AnalyticsConsentProps) {

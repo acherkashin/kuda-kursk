@@ -1,15 +1,14 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { isEventCategorySlug, validateEventDates, validateEventParticipation, validateEventVenue, type EventDate, type EventDetails } from "../src/domain/events.ts";
+import { isEventId } from "../src/domain/eventPage.ts";
 import type { Coordinates, ExternalLink, PlaceFeature } from "../src/domain/places";
 import { normalizeSearchText } from "../src/domain/search.ts";
 
-type EventFeature = PlaceFeature & { properties: { event: EventDetails; links: [ExternalLink] } };
+export type EventFeature = PlaceFeature & { id: string; properties: { event: EventDetails; links: [ExternalLink] } };
 
 type EventRecord = {
-  path: string;
   feature: EventFeature;
-  assets: string[];
 };
 
 const eventSourcePlatforms = ["vk", "instagram", "telegram", "max", "website"];
@@ -114,7 +113,7 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
   const path = join(directory, fileName);
   try {
     const id = fileName.slice(0, -3);
-    if (!/^event-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+    if (!isEventId(id)) {
       throw new Error("Use an event-prefixed stable slug as the file name");
     }
 
@@ -153,8 +152,6 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
     await Promise.all(assets.map((asset) => access(asset)));
 
     return {
-      path,
-      assets,
       feature: {
         type: "Feature",
         id,
@@ -214,9 +211,4 @@ export async function readEventRecords(root: string): Promise<EventRecord[]> {
   }
 
   return records;
-}
-
-export async function renderEventsGeoJson(root: string): Promise<string> {
-  const records = await readEventRecords(root);
-  return JSON.stringify({ type: "FeatureCollection", features: records.map(({ feature }) => feature) });
 }

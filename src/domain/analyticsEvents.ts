@@ -24,6 +24,7 @@ export type AnalyticsEvent =
   | { name: "events_category_selected"; params: { category: EventCategorySlug | "all" } }
   | { name: "event_location_opened"; params: { eventCount: number } }
   | { name: "event_selected"; params: { eventId: string; source: "map" } }
+  | { name: "event_page_opened"; params: { eventId: string; status: "upcoming" | "past" } }
   | { name: "event_announcement_opened"; params: { eventId: string } }
   | { name: "event_booking_opened"; params: { eventId: string } }
   | { name: "submap_opened"; params: { fromPlaceId: string | number; toSlug: string } }

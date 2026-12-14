@@ -19,7 +19,7 @@ export function EventParticipationDetails({ price, booking, onBookingOpen }: Eve
         </div>
       ) : null}
       {booking !== null ? (
-        <div className="grid gap-1">
+        <div className="grid gap-1" data-event-booking="">
           <dt className="font-semibold text-[var(--color-text)]">Запись и бронирование</dt>
           <dd className="m-0 min-w-0 break-words">
             {booking.url ? (
