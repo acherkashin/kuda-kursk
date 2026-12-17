@@ -11,6 +11,8 @@ announcement: "https://vk.ru/wall-211653398_7655"
 coverSource: "https://vk.ru/wall-211653398_7655"
 coverReference: "https://vk.ru/wall-211653398_7655"
 locationSource: "https://www.openstreetmap.org/?mlat=51.727672&mlon=36.19156#map=19/51.727672/36.19156"
+image: "/place-images/event-po-znamenskoy-2027-01-31-image-po-znamenskoy-ulitse-52938ebac9.webp"
+mapThumbnail: "/place-map-thumbnails/event-po-znamenskoy-2027-01-31-map-thumbnail-po-znamenskoy-ulitse-52938ebac9.webp"
 ---
 
 Прогулка по нынешней улице Луначарского: экскурсовод расскажет об архиерейском доме, старых зданиях и Курской классической гимназии. На карте отмечен архиерейский дом как ориентир маршрута; точка сбора не подтверждена. 10+.

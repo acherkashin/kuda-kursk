@@ -149,7 +149,7 @@ export function generateSeoArtifacts(): Plugin {
         void serveEventPage().catch(next);
       });
     },
-    async closeBundle() {
+    async writeBundle() {
       if (resolvedConfig.command !== "build") return;
       const outputDirectory = path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
       const eventTemplatePath = path.join(outputDirectory, EVENT_PAGE_TEMPLATE);
