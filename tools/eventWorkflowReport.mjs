@@ -279,9 +279,9 @@ async function auditWorkflow(run) {
   });
   if (summary === null) return;
   const headings = [...summary.matchAll(/^## (.+)$/gm)];
-  const expected = ["Сохранено в афише", "Требует ручного решения", "Пропуски и сбои"];
+  const expected = ["Сохранено в афише", "Требует ручного решения", "Пропуски", "Сбои"];
   if (headings.length !== expected.length || expected.some((heading, index) => headings[index][1] !== heading)) {
-    throw new Error("Сводка должна содержать три секции в порядке: " + expected.join(", ") + ".");
+    throw new Error("Сводка должна содержать четыре секции в порядке: " + expected.join(", ") + ".");
   }
   const manualSection = summary.slice(headings[1].index + headings[1][0].length, headings[2].index).trim();
   if (Boolean(manualSection) !== Boolean(unresolved.length)) {
