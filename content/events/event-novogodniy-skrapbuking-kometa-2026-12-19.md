@@ -4,7 +4,7 @@ category: "culture"
 venue: "Комета"
 dates: [{"date":"2026-12-19","time":"14:00"}]
 price: "600 ₽"
-booking: {"label":"Записаться","url":"https://forms.yandex.ru/u/6b1682b9c45c072ca4c9bcde"}
+booking: null
 address: "Курск, улица Ленина, 24/1"
 coordinates: [36.191675,51.736146]
 locationSource: "https://www.openstreetmap.org/?mlat=51.736146&mlon=36.191675#map=19/51.736146/36.191675"

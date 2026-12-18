@@ -258,6 +258,8 @@ async function auditWorkflow(run) {
   const sourceErrors = data.sources.filter((source) => source.status === "error" || source.status === "partial");
   console.log(JSON.stringify({
     posts: posts.length,
+    reviewedPosts: posts.length - unreviewed.length,
+    postsForSchedule: unreviewed.length || repeatedSkips.length ? null : posts.filter((post) => ["added", "updated", "restored"].some((kind) => hasResult(post, kind)) && post.cards.length).length,
     cards: Object.keys(data.cards).length,
     platforms: Object.fromEntries(platforms.map((platform) => {
       const sources = data.sources.filter((source) => source.platform === platform);
@@ -279,9 +281,10 @@ async function auditWorkflow(run) {
   });
   if (summary === null) return;
   const headings = [...summary.matchAll(/^## (.+)$/gm)];
-  const expected = ["Сохранено в афише", "Требует ручного решения", "Пропуски и сбои"];
-  if (headings.length !== expected.length || expected.some((heading, index) => headings[index][1] !== heading)) {
-    throw new Error("Сводка должна содержать три секции в порядке: " + expected.join(", ") + ".");
+  const current = ["Сохранено в афише", "Требует ручного решения", "Пропуски", "Сбои"];
+  const legacy = ["Сохранено в афише", "Требует ручного решения", "Пропуски и сбои"];
+  if (![current, legacy].some((expected) => headings.length === expected.length && expected.every((heading, index) => headings[index][1] === heading))) {
+    throw new Error("Сводка должна содержать секции в порядке: " + current.join(", ") + ".");
   }
   const manualSection = summary.slice(headings[1].index + headings[1][0].length, headings[2].index).trim();
   if (Boolean(manualSection) !== Boolean(unresolved.length)) {

@@ -3,8 +3,8 @@ title: "Сказка в кадре: «Щелкунчик и Мышиный ко�
 category: "culture"
 venue: "Дирекция по кинопоказу"
 dates: [{"date":"2026-12-29","time":"13:00"},{"date":"2026-12-29","time":"15:00"},{"date":"2027-01-08","time":"13:00"},{"date":"2027-01-08","time":"15:00"},{"date":"2027-01-09","time":"13:00"},{"date":"2027-01-09","time":"15:00"}]
-price: null
-booking: null
+price: "450 ₽"
+booking: {"url":"https://quicktickets.ru/kursk-direkciya-po-kinopokazu-i-pkmm/e126","label":"Купить билет"}
 address: "Курск, улица Зелёная, 32"
 coordinates: [36.157909,51.730764]
 announcement: "https://vk.ru/wall-73692990_11495"
