@@ -1,15 +1,14 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { isEventCategorySlug, validateEventDates, validateEventParticipation, validateEventVenue, type EventDate, type EventDetails } from "../src/domain/events.ts";
+import { isEventCategorySlug, validateEventDates, validateEventParticipation, validateEventVenue, type EventDetails } from "../src/domain/events.ts";
+import { isEventId } from "../src/domain/eventPage.ts";
 import type { Coordinates, ExternalLink, PlaceFeature } from "../src/domain/places";
 import { normalizeSearchText } from "../src/domain/search.ts";
 
-type EventFeature = PlaceFeature & { properties: { event: EventDetails; links: [ExternalLink] } };
+export type EventFeature = PlaceFeature & { id: string; properties: { event: EventDetails; links: [ExternalLink] } };
 
 type EventRecord = {
-  path: string;
   feature: EventFeature;
-  assets: string[];
 };
 
 const eventSourcePlatforms = ["vk", "instagram", "telegram", "max", "website"];
@@ -114,7 +113,7 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
   const path = join(directory, fileName);
   try {
     const id = fileName.slice(0, -3);
-    if (!/^event-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+    if (!isEventId(id)) {
       throw new Error("Use an event-prefixed stable slug as the file name");
     }
 
@@ -153,8 +152,6 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
     await Promise.all(assets.map((asset) => access(asset)));
 
     return {
-      path,
-      assets,
       feature: {
         type: "Feature",
         id,
@@ -186,37 +183,53 @@ export async function readEventRecords(root: string): Promise<EventRecord[]> {
     .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
     .sort((first, second) => first.name.localeCompare(second.name))
     .map((entry) => readEvent(root, directory, entry.name)));
-  const datesByEventKey = new Map<string, EventDate[]>();
-
-  for (const { feature } of records) {
+  const identity = (feature: EventFeature) => {
     const { balloonContent, event, links } = feature.properties;
     const announcement = new URL(links[0].url);
     announcement.search = "";
     announcement.hash = "";
-    const title = normalizeSearchText(balloonContent.name);
-    const address = normalizeSearchText(balloonContent.address);
-    const venue = normalizeSearchText(event.venue ?? "");
-    const keys = [`${title}|${venue}|address|${address}`, `${title}|${venue}|announcement|${announcement.href}`];
+    const bookingUrl = event.booking?.url;
+    const booking = bookingUrl?.startsWith("https://") ? new URL(bookingUrl) : null;
+    return {
+      title: normalizeSearchText(balloonContent.name),
+      venue: normalizeSearchText(event.venue ?? ""),
+      address: normalizeSearchText(balloonContent.address),
+      announcement: announcement.href,
+      // A general community or ticket homepage can be shared by unrelated events.
+      specificBooking: booking && booking.pathname.split("/").filter(Boolean).length >= 2 ? booking.href : null,
+    };
+  };
+  const candidates = records.map(({ feature }) => ({ feature, key: identity(feature) }));
+  const duplicates: string[] = [];
 
-    for (const key of keys) {
-      const previousDates = datesByEventKey.get(key) ?? [];
-      const overlap = event.dates.find(({ date, endDate }) =>
-        previousDates.some((previous) =>
-          date <= (previous.endDate ?? previous.date) && previous.date <= (endDate ?? date)
+  for (let index = 0; index < candidates.length; index += 1) {
+    const { feature: first, key: a } = candidates[index]!;
+    for (const { feature: second, key: b } of candidates.slice(index + 1)) {
+      const sameVenue = Boolean(a.venue) && a.venue === b.venue;
+      const sameAnnouncement = a.announcement === b.announcement;
+      const sameBooking = Boolean(a.specificBooking) && a.specificBooking === b.specificBooking;
+      const sameTitle = a.title === b.title;
+      const sameAddress = a.address === b.address;
+      const overlappingDate = first.properties.event.dates.find(({ date, endDate }) =>
+        second.properties.event.dates.some((other) =>
+          date <= (other.endDate ?? other.date) && other.date <= (endDate ?? date)
         )
       );
-      if (overlap) {
-        throw new Error(`Duplicate event for ${overlap.date}: ${feature.id}`);
-      }
+      if (!overlappingDate) continue;
 
-      datesByEventKey.set(key, [...previousDates, ...event.dates]);
+      const sameSession = first.properties.event.dates.some(({ date, time }) =>
+        Boolean(time) && second.properties.event.dates.some((other) => date === other.date && time === other.time)
+      );
+      if ((sameTitle && (sameVenue || sameAddress || sameAnnouncement || sameBooking)) ||
+          (sameSession && sameVenue && (sameAnnouncement || sameBooking))) {
+        duplicates.push(`${overlappingDate.date}: ${first.id} и ${second.id}`);
+      }
     }
   }
 
-  return records;
-}
+  if (duplicates.length) {
+    throw new Error(`Повторные события с разными ID:\n${duplicates.join("\n")}`);
+  }
 
-export async function renderEventsGeoJson(root: string): Promise<string> {
-  const records = await readEventRecords(root);
-  return JSON.stringify({ type: "FeatureCollection", features: records.map(({ feature }) => feature) });
+  return records;
 }

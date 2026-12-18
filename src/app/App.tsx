@@ -1,9 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AnalyticsConsent,
-  readStoredAnalyticsConsent,
-  storeAnalyticsConsent
-} from "../components/analytics-consent/AnalyticsConsent";
+import { AnalyticsConsent } from "../components/analytics-consent/AnalyticsConsent";
 import { AboutProjectDialog } from "../components/about-project/AboutProjectDialog";
 import { ResultsSummary } from "../components/filters/ResultsSummary";
 import { MapFallback } from "../components/map/MapFallback";
@@ -17,6 +13,7 @@ import { ANALYTICS_CONSENT_UI_ENABLED, isAnalyticsSessionOptOutActive } from "..
 import { loadPlaces } from "../data/loadPlaces";
 import type { AnalyticsConsent as AnalyticsConsentRecord } from "../domain/analyticsEvents";
 import type { PwaInstallAnalyticsSource } from "../domain/analyticsEvents";
+import { EVENT_ARCHIVE_DATA_PATH, eventPagePath, isEventId } from "../domain/eventPage";
 import { isEventCategorySlug, isEventDate, occursOnEventDate } from "../domain/events";
 import { EVENTS_MAP_SLUG, findMapBySlug, getMapPageTitle, mainMap } from "../domain/mapCatalog";
 import { formatMapZoom, MAP_ZOOM_SEARCH_PARAM, parseMapZoom } from "../domain/mapUrlState";
@@ -30,9 +27,11 @@ import { getPlaceId, type PlaceFeature } from "../domain/places";
 import type { RouteProvider } from "../domain/routeLinks";
 import { searchPlaces } from "../domain/search";
 import { createAnalyticsAdapter } from "../services/analytics/analyticsAdapter";
+import { readStoredAnalyticsConsent, storeAnalyticsConsent } from "../services/analytics/analyticsConsentStorage";
 import { loadYandexMetrika } from "../services/analytics/yandexMetrika";
 import { registerServiceWorker } from "../services/pwa/registerServiceWorker";
 import { usePwaInstallPrompt } from "../services/pwa/usePwaInstallPrompt";
+import { resolvePublicPath } from "../services/publicPath";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useUpcomingEvents } from "./useUpcomingEvents";
 
@@ -243,10 +242,33 @@ export function App() {
     }
 
     setActivePlace(null);
-    updateSearchParams((nextSearchParams) => {
-      nextSearchParams.delete("place");
-    }, { replace: true });
-  }, [activeCategory, currentMap, loadState, placeById, searchParams, selectedPlaceId, updateSearchParams]);
+    const clearSelection = () => updateSearchParams((params) => params.delete("place"), { replace: true });
+    if (!isEventsMap || !isEventId(selectedPlaceId) || basePlaces.some((place) => getPlaceId(place) === selectedPlaceId)) {
+      clearSelection();
+      return;
+    }
+
+    const openEventPage = () => window.location.replace(resolvePublicPath(eventPagePath(selectedPlaceId)));
+    if (places.some((place) => getPlaceId(place) === selectedPlaceId)) {
+      openEventPage();
+      return;
+    }
+
+    const controller = new AbortController();
+    void fetch(resolvePublicPath(EVENT_ARCHIVE_DATA_PATH), { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const ids: unknown = await response.json();
+        if (controller.signal.aborted || searchParamsRef.current.get("place")?.trim() !== selectedPlaceId ||
+            !Array.isArray(ids)) return;
+        if (ids.includes(selectedPlaceId)) openEventPage();
+        else clearSelection();
+      })
+      .catch(() => {
+        // Keep the deep link available for a retry if archive data is temporarily unavailable.
+      });
+    return () => controller.abort();
+  }, [activeCategory, basePlaces, currentMap, isEventsMap, loadState, placeById, places, searchParams, selectedPlaceId, updateSearchParams]);
 
   useEffect(() => {
     registerServiceWorker();

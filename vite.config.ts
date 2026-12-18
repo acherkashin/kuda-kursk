@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { EVENT_PAGES_PREFIX } from "./src/domain/eventPage";
 import { generateSeoArtifacts } from "./tools/generateSeoArtifacts";
 import { serveEventsMap } from "./tools/serveEventsMap";
 
@@ -38,7 +39,9 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ["**/*.{js,css,html,ico}"],
+        globIgnores: ["event-page.html", `${EVENT_PAGES_PREFIX.slice(1)}**`],
         navigateFallback: `${githubPagesBase}index.html`,
+        navigateFallbackDenylist: [/^\/events(?:\/|$)/],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith("/data/"),

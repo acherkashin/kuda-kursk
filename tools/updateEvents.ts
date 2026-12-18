@@ -1,4 +1,3 @@
-import { unlink } from "node:fs/promises";
 import { getMoscowDate, hasUpcomingEventDate } from "../src/domain/events.ts";
 import { readEventRecords, validateEventSources } from "./eventContent.ts";
 
@@ -15,13 +14,8 @@ if (action === "check") {
 } else {
   const today = getMoscowDate();
   const expired = records.filter(({ feature }) => !hasUpcomingEventDate(feature.properties.event.dates, today));
-  for (const { path, feature, assets } of expired) {
-    if (apply) {
-      await unlink(path);
-      await Promise.all(assets.map((asset) => unlink(asset)));
-    }
-
-    console.log(`${apply ? "Удалено" : "Будет удалено"}: ${feature.id}`);
+  for (const { feature } of expired) {
+    console.log(`Сохранено в архиве: ${feature.id}`);
   }
 
   console.log(`Прошедших событий на ${today} (Москва): ${expired.length}`);

@@ -1,4 +1,4 @@
-export function loadYandexMetrika(counterId: string | undefined): boolean {
+export function loadYandexMetrika(counterId: string | undefined, eventPageUrl?: string): boolean {
   if (!counterId || typeof window === "undefined") {
     return false;
   }
@@ -26,11 +26,11 @@ export function loadYandexMetrika(counterId: string | undefined): boolean {
   document.head.append(script);
   window.ym(numericCounterId, "init", {
     clickmap: true,
-    trackLinks: true,
+    trackLinks: !eventPageUrl,
     accurateTrackBounce: true,
     webvisor: true,
-    referrer: document.referrer,
-    url: location.href
+    referrer: eventPageUrl ? "" : document.referrer,
+    url: eventPageUrl ?? location.href
   });
 
   return true;

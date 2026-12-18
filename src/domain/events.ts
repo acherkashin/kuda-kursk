@@ -150,6 +150,10 @@ export function hasUpcomingEventDate(dates: readonly EventDate[], today: string)
   return dates.some(({ date, endDate }) => (endDate ?? date) >= today);
 }
 
+export function eventStartDateTime({ date, time }: EventDate): string {
+  return time ? `${date}T${time}:00+03:00` : date;
+}
+
 export function occursOnEventDate(dates: readonly EventDate[], selectedDate: string): boolean {
   return dates.some(({ date, endDate }) => date <= selectedDate && (endDate ?? date) >= selectedDate);
 }
