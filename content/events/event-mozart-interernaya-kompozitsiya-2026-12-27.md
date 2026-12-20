@@ -1,6 +1,7 @@
 ---
 title: "Мастер-класс по созданию интерьерной композиции"
 category: "culture"
+interests: ["masterclass"]
 dates: [{"date":"2026-12-27","time":"15:00"}]
 price: null
 booking: {"label":"Запись в личные сообщения @lpolskaya","url":"https://www.instagram.com/lpolskaya/"}

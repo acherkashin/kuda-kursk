@@ -30,8 +30,12 @@ type MapTopControlsProps = {
   onAboutOpen: () => void;
   isAboutOpen?: boolean;
   categories: readonly CategoryFilterItem[];
-  activeCategory: string | null;
+  activeCategories: readonly string[];
   onCategorySelect: (slug: string) => void;
+  availableInterests?: readonly CategoryFilterItem[] | undefined;
+  activeInterests?: readonly string[] | undefined;
+  onInterestToggle?: ((slug: string) => void) | undefined;
+  onFiltersReset?: (() => void) | undefined;
   selectedDate?: string | null;
   today?: string;
   onDateChange?: (date: string | null) => void;
@@ -152,7 +156,9 @@ function SearchPanel({
 }
 
 export function MapTopControls({
-  activeCategory,
+  activeCategories,
+  activeInterests = [],
+  availableInterests = [],
   categories,
   isAboutOpen = false,
   isEventsMap = false,
@@ -161,6 +167,8 @@ export function MapTopControls({
   onBackToMain,
   onCategorySelect,
   onDateChange,
+  onFiltersReset,
+  onInterestToggle,
   selectedDate = null,
   today,
   onMapNavigate,
@@ -281,16 +289,23 @@ export function MapTopControls({
         <div className={`flex items-center gap-1 ${showMapNavigation ? "mt-0.5" : ""}`}>
           {isEventsMap && isMobile ? (
             <EventCategoryDropdown
-              activeCategory={activeCategory}
+              activeCategories={activeCategories}
+              activeInterests={activeInterests}
               categories={categories}
+              interests={availableInterests}
               onCategorySelect={onCategorySelect}
+              onFiltersReset={onFiltersReset}
+              onInterestToggle={onInterestToggle}
             />
           ) : (
             <CategoryFilter
-              activeCategory={activeCategory}
+              activeCategories={activeCategories}
+              activeInterests={activeInterests}
               categories={categories}
+              interests={availableInterests}
               isEventsMap={isEventsMap}
               onCategorySelect={onCategorySelect}
+              onInterestToggle={onInterestToggle}
             />
           )}
           {isEventsMap && today && onDateChange ? (

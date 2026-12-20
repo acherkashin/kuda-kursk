@@ -1,6 +1,7 @@
 ---
 title: "Семейная программа «Запутанная история»"
 category: "culture"
+interests: ["kids","masterclass"]
 venue: "ТРК «МегаГРИНН»"
 dates: [{"date":"2026-12-20","time":"15:00"}]
 price: "Вход свободный"

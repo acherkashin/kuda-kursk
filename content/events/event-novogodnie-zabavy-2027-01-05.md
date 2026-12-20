@@ -1,6 +1,7 @@
 ---
 title: "Новогодние забавы до революции"
 category: "excursion"
+interests: ["masterclass"]
 venue: "Галерея АЯ"
 dates: [{"date":"2027-01-05","time":"15:30"}]
 price: "900 ₽"

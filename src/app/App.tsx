@@ -14,11 +14,21 @@ import { loadPlaces } from "../data/loadPlaces";
 import type { AnalyticsConsent as AnalyticsConsentRecord } from "../domain/analyticsEvents";
 import type { PwaInstallAnalyticsSource } from "../domain/analyticsEvents";
 import { EVENT_ARCHIVE_DATA_PATH, eventPagePath, isEventId } from "../domain/eventPage";
-import { isEventCategorySlug, isEventDate, occursOnEventDate } from "../domain/events";
+import {
+  EVENT_INTERESTS_SEARCH_PARAM,
+  filterPlacesByEventSelection,
+  formatEventCategoriesParam,
+  formatEventInterestsParam,
+  getAvailableEventInterests,
+  parseEventCategoriesParam,
+  parseEventInterestsParam,
+  placeMatchesEventSelection,
+  type EventSelection
+} from "../domain/eventFilters";
+import { isEventCategorySlug, isEventDate, isEventInterestSlug, occursOnEventDate } from "../domain/events";
 import { EVENTS_MAP_SLUG, findMapBySlug, getMapPageTitle, mainMap } from "../domain/mapCatalog";
 import { formatMapZoom, MAP_ZOOM_SEARCH_PARAM, parseMapZoom } from "../domain/mapUrlState";
 import {
-  filterPlacesByCategory,
   getAvailablePlaceCategories,
   parsePlaceCategory,
   PLACE_CATEGORY_SEARCH_PARAM
@@ -81,14 +91,35 @@ export function App() {
   const selectedDate = isEventsMap && isEventDate(dateParam) && dateParam >= today ? dateParam : null;
   const datePlaces = useMemo(() => selectedDate ? basePlaces.filter((place) => place.properties.event && occursOnEventDate(place.properties.event.dates, selectedDate)) : basePlaces, [basePlaces, selectedDate]);
   const availableCategories = useMemo(() => getAvailablePlaceCategories(basePlaces), [basePlaces]);
-  const parsedCategory = parsePlaceCategory(searchParams.get(PLACE_CATEGORY_SEARCH_PARAM));
+  const availableInterests = useMemo(() => getAvailableEventInterests(basePlaces), [basePlaces]);
+  const interestsParam = searchParams.get(EVENT_INTERESTS_SEARCH_PARAM);
+  const activeInterests = useMemo(
+    () => parseEventInterestsParam(interestsParam).filter((interest) =>
+      availableInterests.some((category) => category.slug === interest)
+    ),
+    [availableInterests, interestsParam]
+  );
+  const categoriesParam = searchParams.get(PLACE_CATEGORY_SEARCH_PARAM);
+  const parsedCategory = parsePlaceCategory(categoriesParam);
   const activeCategory =
     parsedCategory && availableCategories.some((category) => category.slug === parsedCategory)
       ? parsedCategory
       : null;
+  const activeEventCategories = useMemo(
+    () => parseEventCategoriesParam(categoriesParam).filter((category) =>
+      availableCategories.some((candidate) => candidate.slug === category)
+    ),
+    [availableCategories, categoriesParam]
+  );
+  const eventSelection = useMemo<EventSelection>(
+    () => isEventsMap
+      ? { categories: activeEventCategories, interests: activeInterests }
+      : { categories: activeCategory ? [activeCategory] : [], interests: [] },
+    [activeCategory, activeEventCategories, activeInterests, isEventsMap]
+  );
   const categoryPlaces = useMemo(
-    () => filterPlacesByCategory(datePlaces, activeCategory),
-    [activeCategory, datePlaces]
+    () => filterPlacesByEventSelection(datePlaces, eventSelection),
+    [datePlaces, eventSelection]
   );
   const placeById = useMemo(() => new Map(datePlaces.map((place) => [getPlaceId(place), place])), [datePlaces]);
   const selectedPlaceId = searchParams.get("place")?.trim() ?? "";
@@ -100,7 +131,7 @@ export function App() {
   })) : visiblePlaces, [eventGroups, isEventsMap, selectedDate, visiblePlaces]);
   const activeEventGroup = eventGroups.find((group) => group[0] && eventMarkerKey(group[0]) === activeEventGroupKey);
   const hasActiveSearch = query.trim().length > 0;
-  const isFiltered = hasActiveSearch || activeCategory !== null || selectedDate !== null;
+  const isFiltered = hasActiveSearch || eventSelection.categories.length > 0 || activeInterests.length > 0 || selectedDate !== null;
   const hasActivePlace = activePlace !== null || !!activeEventGroup;
   const hasAnalyticsNotice =
     !hasActivePlace && !isAboutOpen && ANALYTICS_CONSENT_UI_ENABLED && !analyticsConsent;
@@ -199,7 +230,8 @@ export function App() {
       return;
     }
 
-    const automaticFitKey = `${currentMap.slug}:${activeCategory ?? ""}`;
+    const categoriesKey = isEventsMap ? activeEventCategories.join(",") : activeCategory ?? "";
+    const automaticFitKey = `${currentMap.slug}:${categoriesKey}:${activeInterests.join(",")}`;
 
     if (handledAutomaticFitKeyRef.current === automaticFitKey) {
       return;
@@ -210,19 +242,57 @@ export function App() {
     if (!selectedDate && mapZoom === undefined && !selectedPlaceId) {
       requestPlacesFit(categoryPlaces);
     }
-  }, [activeCategory, categoryPlaces, currentMap, isEventsMap, loadState, mapZoom, requestPlacesFit, selectedDate, selectedPlaceId]);
+  }, [activeCategory, activeEventCategories, activeInterests, categoryPlaces, currentMap, isEventsMap, loadState, mapZoom, requestPlacesFit, selectedDate, selectedPlaceId]);
 
   useEffect(() => {
     if (loadState !== "ready" || !currentMap) {
       return;
     }
 
-    if (searchParams.has(PLACE_CATEGORY_SEARCH_PARAM) && !activeCategory) {
+    if (!isEventsMap && searchParams.has(PLACE_CATEGORY_SEARCH_PARAM) && !activeCategory) {
       updateSearchParams((nextSearchParams) => {
         nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
       }, { replace: true });
     }
-  }, [activeCategory, currentMap, loadState, searchParams, updateSearchParams]);
+  }, [activeCategory, currentMap, isEventsMap, loadState, searchParams, updateSearchParams]);
+
+  useEffect(() => {
+    if (loadState !== "ready" || !currentMap || !isEventsMap || !searchParams.has(PLACE_CATEGORY_SEARCH_PARAM)) {
+      return;
+    }
+
+    const normalizedCategories = formatEventCategoriesParam(activeEventCategories);
+    if (normalizedCategories === categoriesParam) {
+      return;
+    }
+
+    updateSearchParams((nextSearchParams) => {
+      if (normalizedCategories) {
+        nextSearchParams.set(PLACE_CATEGORY_SEARCH_PARAM, normalizedCategories);
+      } else {
+        nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
+      }
+    }, { replace: true });
+  }, [activeEventCategories, categoriesParam, currentMap, isEventsMap, loadState, searchParams, updateSearchParams]);
+
+  useEffect(() => {
+    if (loadState !== "ready" || !currentMap || !isEventsMap || !searchParams.has(EVENT_INTERESTS_SEARCH_PARAM)) {
+      return;
+    }
+
+    const normalizedInterests = formatEventInterestsParam(activeInterests);
+    if (normalizedInterests === interestsParam) {
+      return;
+    }
+
+    updateSearchParams((nextSearchParams) => {
+      if (normalizedInterests) {
+        nextSearchParams.set(EVENT_INTERESTS_SEARCH_PARAM, normalizedInterests);
+      } else {
+        nextSearchParams.delete(EVENT_INTERESTS_SEARCH_PARAM);
+      }
+    }, { replace: true });
+  }, [activeInterests, currentMap, interestsParam, isEventsMap, loadState, searchParams, updateSearchParams]);
 
   useEffect(() => {
     if (loadState !== "ready" || !currentMap) {
@@ -236,7 +306,7 @@ export function App() {
 
     const selectedPlace = placeById.get(selectedPlaceId);
 
-    if (selectedPlace && (!activeCategory || selectedPlace.properties.categories?.includes(activeCategory))) {
+    if (selectedPlace && placeMatchesEventSelection(selectedPlace, eventSelection)) {
       setActivePlace(selectedPlace);
       return;
     }
@@ -268,7 +338,7 @@ export function App() {
         // Keep the deep link available for a retry if archive data is temporarily unavailable.
       });
     return () => controller.abort();
-  }, [activeCategory, basePlaces, currentMap, isEventsMap, loadState, placeById, places, searchParams, selectedPlaceId, updateSearchParams]);
+  }, [basePlaces, currentMap, eventSelection, isEventsMap, loadState, placeById, places, searchParams, selectedPlaceId, updateSearchParams]);
 
   useEffect(() => {
     registerServiceWorker();
@@ -397,17 +467,55 @@ export function App() {
         return;
       }
 
-      const nextCategory = activeCategory === selectedCategory ? null : selectedCategory;
       if (isEventsMap && isEventCategorySlug(selectedCategory)) {
-        analytics.track({ name: "events_category_selected", params: { category: nextCategory ? selectedCategory : "all" } });
+        const isSelected = activeEventCategories.includes(selectedCategory);
+        const nextCategories = parseEventCategoriesParam(
+          (isSelected
+            ? activeEventCategories.filter((category) => category !== selectedCategory)
+            : [...activeEventCategories, selectedCategory]).join(",")
+        );
+        analytics.track({
+          name: "events_category_selected",
+          params: { category: selectedCategory, action: isSelected ? "cleared" : "selected" }
+        });
+
+        const nextSelection: EventSelection = { categories: nextCategories, interests: activeInterests };
+
+        if (!isSelected) {
+          handledAutomaticFitKeyRef.current = currentMap
+            ? `${currentMap.slug}:${nextCategories.join(",")}:${activeInterests.join(",")}`
+            : null;
+          requestPlacesFit(filterPlacesByEventSelection(datePlaces, nextSelection));
+        }
+
+        if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
+          setActivePlace(null);
+        }
+
+        updateSearchParams((nextSearchParams) => {
+          const categoriesValue = formatEventCategoriesParam(nextCategories);
+          if (categoriesValue) {
+            nextSearchParams.set(PLACE_CATEGORY_SEARCH_PARAM, categoriesValue);
+          } else {
+            nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
+          }
+
+          if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
+            nextSearchParams.delete("place");
+          }
+        });
+        return;
       }
+
+      const nextCategory = activeCategory === selectedCategory ? null : selectedCategory;
+      const nextSelection: EventSelection = { categories: nextCategory ? [nextCategory] : [], interests: [] };
 
       if (nextCategory) {
-        handledAutomaticFitKeyRef.current = currentMap ? `${currentMap.slug}:${nextCategory}` : null;
-        requestPlacesFit(filterPlacesByCategory(datePlaces, nextCategory));
+        handledAutomaticFitKeyRef.current = currentMap ? `${currentMap.slug}:${nextCategory}:` : null;
+        requestPlacesFit(filterPlacesByEventSelection(datePlaces, nextSelection));
       }
 
-      if (activePlace && nextCategory && !activePlace.properties.categories?.includes(nextCategory)) {
+      if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
         setActivePlace(null);
       }
 
@@ -418,13 +526,72 @@ export function App() {
           nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
         }
 
-        if (activePlace && nextCategory && !activePlace.properties.categories?.includes(nextCategory)) {
+        if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
           nextSearchParams.delete("place");
         }
       });
     },
-    [activeCategory, activePlace, analytics, datePlaces, currentMap, isEventsMap, requestPlacesFit, updateSearchParams]
+    [activeCategory, activeEventCategories, activeInterests, activePlace, analytics, currentMap, datePlaces, isEventsMap, requestPlacesFit, updateSearchParams]
   );
+
+  const handleInterestToggle = useCallback(
+    (slug: string) => {
+      if (!isEventInterestSlug(slug)) {
+        return;
+      }
+
+      const isRemoving = activeInterests.includes(slug);
+      const nextInterests = parseEventInterestsParam(
+        (isRemoving ? activeInterests.filter((interest) => interest !== slug) : [...activeInterests, slug]).join(",")
+      );
+      analytics.track({
+        name: "events_interests_filter_changed",
+        params: { interest: slug, action: isRemoving ? "cleared" : "selected" }
+      });
+
+      const nextSelection: EventSelection = { categories: activeEventCategories, interests: nextInterests };
+
+      if (!isRemoving) {
+        handledAutomaticFitKeyRef.current = currentMap
+          ? `${currentMap.slug}:${activeEventCategories.join(",")}:${nextInterests.join(",")}`
+          : null;
+        requestPlacesFit(filterPlacesByEventSelection(datePlaces, nextSelection));
+      }
+
+      if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
+        setActivePlace(null);
+      }
+
+      updateSearchParams((nextSearchParams) => {
+        const interestsValue = formatEventInterestsParam(nextInterests);
+        if (interestsValue) {
+          nextSearchParams.set(EVENT_INTERESTS_SEARCH_PARAM, interestsValue);
+        } else {
+          nextSearchParams.delete(EVENT_INTERESTS_SEARCH_PARAM);
+        }
+
+        if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
+          nextSearchParams.delete("place");
+        }
+      });
+    },
+    [activeEventCategories, activeInterests, activePlace, analytics, currentMap, datePlaces, requestPlacesFit, updateSearchParams]
+  );
+
+  const handleFiltersReset = useCallback(() => {
+    if (isEventsMap && activeEventCategories.length) {
+      analytics.track({ name: "events_category_selected", params: { category: "all", action: "cleared" } });
+    }
+
+    if (activeInterests.length) {
+      analytics.track({ name: "events_interests_filter_changed", params: { interest: "all", action: "cleared" } });
+    }
+
+    updateSearchParams((nextSearchParams) => {
+      nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
+      nextSearchParams.delete(EVENT_INTERESTS_SEARCH_PARAM);
+    });
+  }, [activeEventCategories, activeInterests, analytics, isEventsMap, updateSearchParams]);
 
   const handleDateChange = useCallback((date: string | null) => {
     if (date && (!isEventDate(date) || date < today)) return;
@@ -545,7 +712,7 @@ export function App() {
       {currentMap ? (
         <>
           <MapTopControls
-            activeCategory={activeCategory}
+            activeCategories={isEventsMap ? activeEventCategories : activeCategory ? [activeCategory] : []}
             selectedDate={selectedDate}
             today={today}
             onDateChange={handleDateChange}
@@ -563,6 +730,10 @@ export function App() {
             showMapNavigation={showMapNavigation}
             onMapNavigate={handleMapNavigate}
             onCategorySelect={handleCategorySelect}
+            availableInterests={isEventsMap ? availableInterests : []}
+            activeInterests={activeInterests}
+            onInterestToggle={handleInterestToggle}
+            onFiltersReset={handleFiltersReset}
           />
           {loadState === "ready" ? (
             <div className="map-results-ui fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-[max(16px,env(safe-area-inset-left))] z-3 max-w-[min(420px,calc(100vw-32px))] max-[700px]:bottom-[max(12px,env(safe-area-inset-bottom))] max-[700px]:left-[max(12px,env(safe-area-inset-left))]">
@@ -572,7 +743,7 @@ export function App() {
                 isFiltered={isFiltered}
                 isEventsMap={isEventsMap}
                 hasDateFilter={!!selectedDate}
-                hasOtherFilters={hasActiveSearch || !!activeCategory}
+                hasOtherFilters={hasActiveSearch || eventSelection.categories.length > 0 || activeInterests.length > 0}
                 onDateReset={() => handleDateChange(null)}
               />
             </div>

@@ -33,21 +33,21 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   args: {
-    activeCategory: null,
+    activeCategories: [],
     categories: [{ slug: "chalet", label: "🏡 Шале" }]
   }
 };
 
 export const Selected: Story = {
   args: {
-    activeCategory: "chalet",
+    activeCategories: ["chalet"],
     categories: [{ slug: "chalet", label: "🏡 Шале" }]
   }
 };
 
 export const MobileOverflow: Story = {
   args: {
-    activeCategory: "chalet",
+    activeCategories: ["chalet"],
     categories: futureCategories
   },
   decorators: [
@@ -57,4 +57,35 @@ export const MobileOverflow: Story = {
       </div>
     )
   ]
+};
+
+const eventsMapCategories = [
+  { slug: "sport", label: "Спорт" },
+  { slug: "restaurant", label: "Рестораны" },
+  { slug: "culture", label: "Культура" },
+  { slug: "excursion", label: "Экскурсии" }
+];
+
+const eventsMapInterests = [
+  { slug: "kids", label: "Для детей" },
+  { slug: "masterclass", label: "Мастер-классы" }
+];
+
+export const EventsMapWithInterests: Story = {
+  args: {
+    isEventsMap: true,
+    activeCategories: ["restaurant"],
+    categories: eventsMapCategories,
+    interests: eventsMapInterests,
+    activeInterests: ["masterclass"],
+    onInterestToggle: () => undefined
+  }
+};
+
+export const EventsMapMultipleFiltersSelected: Story = {
+  args: {
+    ...EventsMapWithInterests.args,
+    activeCategories: ["restaurant", "culture"],
+    activeInterests: ["kids", "masterclass"]
+  }
 };

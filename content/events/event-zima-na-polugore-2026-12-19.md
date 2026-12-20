@@ -1,6 +1,7 @@
 ---
 title: "Фестиваль «Зима на Полугоре»"
 category: "culture"
+interests: ["kids"]
 venue: "Полугора"
 dates: [{"date":"2026-12-19","time":"14:00"}]
 price: "Вход свободный"

@@ -1,6 +1,7 @@
 ---
 title: "Мастерская художника: «Печатный город»"
 category: "culture"
+interests: ["kids","masterclass"]
 dates: [{"date":"2026-12-05","time":"10:30"}]
 price: "950 ₽"
 booking: {"label":"Записаться","url":"https://forms.yandex.ru/u/6af7156e6d2d736328750610"}

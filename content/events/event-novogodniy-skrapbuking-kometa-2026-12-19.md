@@ -1,6 +1,7 @@
 ---
 title: "Новогодний скрапбукинг в Комете"
 category: "culture"
+interests: ["masterclass"]
 venue: "Комета"
 dates: [{"date":"2026-12-19","time":"14:00"}]
 price: "600 ₽"

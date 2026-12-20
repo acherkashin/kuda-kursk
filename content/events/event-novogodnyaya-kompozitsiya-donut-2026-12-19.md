@@ -1,6 +1,7 @@
 ---
 title: "Новогодняя композиция в Donut Bar"
 category: "restaurant"
+interests: ["masterclass"]
 venue: "Donut Bar"
 dates: [{"date":"2026-12-19","time":"12:00"}]
 price: "500 ₽"

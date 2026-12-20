@@ -1,6 +1,7 @@
 ---
 title: "Новогодний мастер-класс из эпоксидной смолы"
 category: "culture"
+interests: ["masterclass"]
 dates: [{"date":"2026-12-20","time":"12:00"}]
 price: "1200 ₽"
 booking: {"label":"Записаться","url":"https://forms.yandex.ru/u/6b229045b9e5ca348a184c43"}

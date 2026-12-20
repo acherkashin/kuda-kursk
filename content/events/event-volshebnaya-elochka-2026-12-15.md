@@ -1,6 +1,7 @@
 ---
 title: "Мастер-класс «Волшебная ёлочка»"
 category: "culture"
+interests: ["masterclass"]
 venue: "Курский музей археологии"
 dates: [{"date":"2026-12-15","endDate":"2026-12-18"},{"date":"2026-12-21","endDate":"2026-12-25"}]
 price: null

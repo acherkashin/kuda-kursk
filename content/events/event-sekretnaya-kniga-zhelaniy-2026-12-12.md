@@ -1,6 +1,7 @@
 ---
 title: "Секретная книга желаний"
 category: "culture"
+interests: ["kids","masterclass"]
 venue: "Галерея Дейнеки"
 dates: [{"date":"2026-12-12","time":"10:30"},{"date":"2026-12-19","time":"10:30"}]
 price: "950 ₽ за занятие"

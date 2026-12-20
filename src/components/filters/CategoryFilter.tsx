@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isEventCategorySlug } from "../../domain/events";
 import { EventCategoryEmoji } from "../ui/EventCategoryEmoji";
+import { EventInterestEmoji } from "../ui/EventInterestEmoji";
 import { FilterChip } from "../ui/FilterChip";
 
 export type CategoryFilterItem = {
@@ -9,13 +10,24 @@ export type CategoryFilterItem = {
 };
 
 type CategoryFilterProps = {
-  activeCategory: string | null;
+  activeCategories: readonly string[];
   categories: readonly CategoryFilterItem[];
   isEventsMap?: boolean;
   onCategorySelect: (slug: string) => void;
+  interests?: readonly CategoryFilterItem[] | undefined;
+  activeInterests?: readonly string[] | undefined;
+  onInterestToggle?: ((slug: string) => void) | undefined;
 };
 
-export function CategoryFilter({ activeCategory, categories, isEventsMap = false, onCategorySelect }: CategoryFilterProps) {
+export function CategoryFilter({
+  activeCategories,
+  categories,
+  isEventsMap = false,
+  onCategorySelect,
+  interests = [],
+  activeInterests = [],
+  onInterestToggle
+}: CategoryFilterProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollForward, setCanScrollForward] = useState(false);
 
@@ -62,7 +74,7 @@ export function CategoryFilter({ activeCategory, categories, isEventsMap = false
             <FilterChip
               compact={showEmoji}
               key={slug}
-              isSelected={activeCategory === slug}
+              isSelected={activeCategories.includes(slug)}
               onClick={() => onCategorySelect(slug)}
               onFocus={(event) => {
                 if (event.currentTarget.matches(":focus-visible")) {
@@ -75,6 +87,22 @@ export function CategoryFilter({ activeCategory, categories, isEventsMap = false
             </FilterChip>
           );
         })}
+        {interests.map(({ slug, label }) => (
+          <FilterChip
+            compact
+            key={slug}
+            isSelected={activeInterests.includes(slug)}
+            onClick={() => onInterestToggle?.(slug)}
+            onFocus={(event) => {
+              if (event.currentTarget.matches(":focus-visible")) {
+                event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+              }
+            }}
+          >
+            <EventInterestEmoji slug={slug} />
+            {label}
+          </FilterChip>
+        ))}
       </div>
       {canScrollForward ? (
         <span

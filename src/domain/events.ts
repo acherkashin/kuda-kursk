@@ -14,7 +14,7 @@ export type EventParticipation = {
   booking: EventBooking | null;
 };
 
-export type EventDetails = EventParticipation & { dates: EventDate[]; venue?: string };
+export type EventDetails = EventParticipation & { dates: EventDate[]; venue?: string; interests?: EventInterestSlug[] };
 
 export const eventCategories = [
   { slug: "sport", label: "Спорт" },
@@ -27,6 +27,36 @@ export type EventCategorySlug = (typeof eventCategories)[number]["slug"];
 
 export function isEventCategorySlug(value: string): value is EventCategorySlug {
   return eventCategories.some(({ slug }) => slug === value);
+}
+
+/** Пересекающиеся фильтры интересов: карточка может относиться к нескольким. */
+export const eventInterests = [
+  { slug: "kids", label: "Для детей" },
+  { slug: "masterclass", label: "Мастер-классы" }
+] as const;
+
+export type EventInterestSlug = (typeof eventInterests)[number]["slug"];
+
+export function isEventInterestSlug(value: string): value is EventInterestSlug {
+  return eventInterests.some(({ slug }) => slug === value);
+}
+
+export function validateEventInterests(value: unknown): EventInterestSlug[] | undefined {
+  if (value === undefined) return undefined;
+
+  if (!Array.isArray(value) || value.some((interest) => typeof interest !== "string" || !isEventInterestSlug(interest))) {
+    throw new Error("Event interests must contain known interest slugs");
+  }
+
+  if (new Set(value).size !== value.length) {
+    throw new Error("Event interests must not contain duplicate interest slugs");
+  }
+
+  const ordered = eventInterests
+    .map(({ slug }) => slug)
+    .filter((slug) => (value as string[]).includes(slug));
+
+  return ordered.length ? ordered : undefined;
 }
 
 const MOSCOW_OFFSET_MS = 3 * 60 * 60 * 1000;

@@ -1,6 +1,7 @@
 ---
 title: "Новогодняя композиция в кружке"
 category: "culture"
+interests: ["masterclass"]
 venue: "Студия рисования Grafart"
 dates: [{"date":"2026-12-07","time":"18:00"}]
 price: "1 400 ₽"

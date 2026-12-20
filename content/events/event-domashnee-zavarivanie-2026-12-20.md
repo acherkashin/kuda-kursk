@@ -1,6 +1,7 @@
 ---
 title: "Мастер-класс «Домашнее заваривание»"
 category: "restaurant"
+interests: ["masterclass"]
 dates: [{"date":"2026-12-20","time":"12:00"}]
 price: "1 500 ₽ за человека"
 booking: {"url":"https://forms.yandex.ru/u/6b0d3833b9e5ca25f9400150","label":"Записаться на мастер-класс"}

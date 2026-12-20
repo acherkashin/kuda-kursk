@@ -1,6 +1,7 @@
 ---
 title: "Мастер-класс «Ангел»"
 category: "culture"
+interests: ["masterclass"]
 venue: "Областной дворец культуры им. В. Н. Винокура"
 dates: [{"date":"2026-12-19","time":"12:00"}]
 price: null

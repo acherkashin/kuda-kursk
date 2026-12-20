@@ -1,6 +1,7 @@
 ---
 title: "Новогодний маркет Гильдии ремесленников"
 category: "culture"
+interests: ["masterclass"]
 dates: [{"date":"2026-12-19","time":"12:00"}]
 price: "Бесплатно"
 booking: null

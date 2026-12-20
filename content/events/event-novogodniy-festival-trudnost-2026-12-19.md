@@ -1,6 +1,7 @@
 ---
 title: "Новогодний фестиваль по скалолазанию"
 category: "sport"
+interests: ["kids"]
 dates: [{"date":"2026-12-19"},{"date":"2026-12-20"}]
 price: "1 800 ₽ при предоплате; 2 000 ₽ в день соревнования"
 booking: {"url":"https://forms.yandex.ru/u/6b03428cba5f02f277271c93/","label":"Зарегистрироваться"}

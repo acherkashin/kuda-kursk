@@ -1,6 +1,7 @@
 ---
 title: "Экскурсия «На Георгиевскую ярмарку!»"
 category: "excursion"
+interests: ["masterclass"]
 venue: "Георгиевский сквер"
 dates: [{"date":"2026-12-19","time":"10:50"}]
 price: "700 ₽ за роспись пряников или 1 200 ₽ за домик"

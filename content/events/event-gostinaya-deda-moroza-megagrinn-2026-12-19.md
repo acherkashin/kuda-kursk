@@ -1,6 +1,7 @@
 ---
 title: "Гостиная Деда Мороза"
 category: "culture"
+interests: ["kids"]
 venue: "ТРК «МегаГРИНН»"
 dates: [{"date":"2026-12-19","time":"16:00"},{"date":"2026-12-20","time":"16:00"}]
 price: "Вход свободный"

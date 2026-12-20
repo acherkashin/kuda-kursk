@@ -1,6 +1,7 @@
 ---
 title: "Мастер-класс «Новогодняя картина»"
 category: "culture"
+interests: ["masterclass"]
 venue: "Арт-студия «Эрмитаж»"
 dates: [{"date":"2026-12-19","time":"16:00"}]
 price: "1 900 ₽"

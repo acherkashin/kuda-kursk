@@ -1,4 +1,4 @@
-import { validateEventDates, validateEventParticipation, validateEventVenue } from "../domain/events";
+import { validateEventDates, validateEventInterests, validateEventParticipation, validateEventVenue } from "../domain/events";
 import type { BalloonContent, Coordinates, PlaceFeature } from "../domain/places";
 import { isPlaceCategorySlug, type PlaceCategorySlug } from "../domain/placeCategories";
 
@@ -117,10 +117,12 @@ export function validateGeoJsonPlace(value: unknown): PlaceFeature {
     throw new Error("Place properties.event must be an object");
   }
   const venue = validateEventVenue(event?.venue);
+  const interests = validateEventInterests(event?.interests);
   const eventDetails = event === undefined ? undefined : {
     dates: validateEventDates(event.dates),
     ...validateEventParticipation(event.price ?? null, event.booking ?? null),
-    ...(venue === undefined ? {} : { venue })
+    ...(venue === undefined ? {} : { venue }),
+    ...(interests === undefined ? {} : { interests })
   };
 
   const place: PlaceFeature = {

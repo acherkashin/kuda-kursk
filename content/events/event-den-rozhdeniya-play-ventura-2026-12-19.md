@@ -1,6 +1,7 @@
 ---
 title: "День рождения Play Ventura"
 category: "culture"
+interests: ["kids","masterclass"]
 venue: "Парк Play Ventura"
 dates: [{"date":"2026-12-19","time":"11:00"}]
 price: null

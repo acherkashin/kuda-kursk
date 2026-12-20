@@ -1,6 +1,7 @@
 ---
 title: "Новогодняя мастерская подарков"
 category: "culture"
+interests: ["masterclass"]
 venue: "Креативное пространство «Веранда»"
 dates: [{"date":"2026-12-20","time":"14:00"}]
 price: null

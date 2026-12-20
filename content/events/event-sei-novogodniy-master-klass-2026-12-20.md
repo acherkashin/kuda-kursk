@@ -1,6 +1,7 @@
 ---
 title: "Новогодний мастер-класс в SEI"
 category: "restaurant"
+interests: ["masterclass"]
 venue: "SEI"
 dates: [{"date":"2026-12-20","time":"14:00"}]
 price: "4 800 ₽"

@@ -1,6 +1,7 @@
 ---
 title: "Выставка «Вместе целая страна»"
 category: "culture"
+interests: ["masterclass"]
 venue: "Курский областной краеведческий музей"
 dates: [{"date":"2026-12-08","endDate":"2027-01-17"}]
 price: "от 100 ₽"

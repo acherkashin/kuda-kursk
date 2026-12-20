@@ -1,6 +1,7 @@
 ---
 title: "Фестиваль «Я — курянин, и этим горжусь!»"
 category: "culture"
+interests: ["kids"]
 dates: [{"date":"2027-05-19","time":"11:00"}]
 price: "Вход свободный"
 booking: null

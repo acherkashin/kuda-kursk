@@ -1,6 +1,7 @@
 ---
 title: "Мастер-класс «Новогодний коллаж» в Forno Mio"
 category: "restaurant"
+interests: ["masterclass"]
 venue: "Forno Mio"
 dates: [{"date":"2026-12-19","time":"13:00"}]
 price: null

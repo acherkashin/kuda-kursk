@@ -1,6 +1,7 @@
 ---
 title: "Мастер-класс «Ёлочная игрушка»"
 category: "culture"
+interests: ["masterclass"]
 venue: "Арт-студия «Эрмитаж»"
 dates: [{"date":"2026-12-19","time":"18:30"}]
 price: "От 2 200 ₽"

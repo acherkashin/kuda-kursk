@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { matchPath, MemoryRouter, useLocation } from "react-router";
-import { eventCategories } from "../../domain/events";
+import { eventCategories, eventInterests } from "../../domain/events";
 import { EVENTS_MAP_SLUG, mainMap } from "../../domain/mapCatalog";
 import { MapTopControls } from "./MapTopControls";
 
@@ -16,8 +16,10 @@ function MapNavigationPreview(args: ComponentProps<typeof MapTopControls>) {
   return (
     <MapTopControls
       {...args}
-      activeCategory={isEventsMap ? args.activeCategory : null}
+      activeCategories={isEventsMap ? (args.activeCategories ?? []) : args.activeCategories?.slice(0, 1) ?? []}
       categories={isEventsMap ? eventCategories : mainCategories}
+      availableInterests={isEventsMap ? eventInterests : []}
+      activeInterests={isEventsMap ? (args.activeInterests ?? []) : []}
       isEventsMap={isEventsMap}
       subtitle={isEventsMap ? "Афиша Курской области" : mainMap.description}
     />
@@ -46,7 +48,7 @@ const meta = {
     subtitle: mainMap.description,
     categories: mainCategories,
     showMapNavigation: true,
-    activeCategory: null,
+    activeCategories: [],
     query: "",
     onAboutOpen: fn(),
     onCategorySelect: fn(),
@@ -64,7 +66,7 @@ export const EventsMap = {
   args: {
     subtitle: "Афиша Курской области",
     categories: eventCategories,
-    activeCategory: "restaurant",
+    activeCategories: ["restaurant"],
     isEventsMap: true,
     today: "2026-12-03",
     onDateChange: fn()
@@ -76,14 +78,45 @@ export const EventsMapFromDirectLink: Story = {
   parameters: { mapPath: `/maps/${EVENTS_MAP_SLUG}/?zoom=9.02` }
 };
 
+export const EventsMapInterestsSelected: Story = {
+  args: {
+    ...EventsMap.args,
+    activeCategories: [],
+    activeInterests: ["masterclass"]
+  }
+};
+
+export const EventsMapMultipleFiltersSelected: Story = {
+  args: {
+    ...EventsMap.args,
+    activeCategories: ["restaurant", "culture"],
+    activeInterests: ["masterclass"]
+  }
+};
+
 export const MobileEventsMap: Story = {
   args: EventsMap.args,
+  globals: mobileViewport
+};
+
+export const MobileEventsMapInterestsSelected: Story = {
+  args: {
+    ...EventsMap.args,
+    activeInterests: ["kids", "masterclass"]
+  },
   globals: mobileViewport
 };
 
 export const MobileEventCategoriesOpen: Story = {
   ...MobileEventsMap,
   args: { ...EventsMap.args, selectedDate: "2026-12-19" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Категории мероприятий/ }));
+  }
+};
+
+export const MobileEventInterestsOpen: Story = {
+  ...MobileEventsMapInterestsSelected,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /Категории мероприятий/ }));
   }

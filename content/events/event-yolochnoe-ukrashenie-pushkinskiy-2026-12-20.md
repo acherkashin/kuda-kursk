@@ -1,6 +1,7 @@
 ---
 title: "Мастер-класс «Ёлочное украшение»"
 category: "culture"
+interests: ["masterclass"]
 venue: "ТРЦ «Пушкинский»"
 dates: [{"date":"2026-12-20","time":"13:00"}]
 price: null

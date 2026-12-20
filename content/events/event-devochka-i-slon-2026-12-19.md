@@ -1,6 +1,7 @@
 ---
 title: "Цирковое шоу «Девочка и слон»"
 category: "culture"
+interests: ["kids"]
 venue: "Курский государственный цирк"
 dates: [{"date":"2026-12-19","endDate":"2027-01-17"}]
 price: "От 800 ₽"

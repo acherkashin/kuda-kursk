@@ -1,6 +1,7 @@
 ---
 title: "Новогоднее приключение Буратино"
 category: "excursion"
+interests: ["kids"]
 dates: [{"date":"2026-12-14","endDate":"2026-12-29"}]
 price: "250 ₽ за детский билет"
 booking: {"url":"tel:+74712702128","label":"Предварительная запись в музей"}

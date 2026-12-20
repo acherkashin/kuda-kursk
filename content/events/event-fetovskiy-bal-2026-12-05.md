@@ -1,6 +1,7 @@
 ---
 title: "Фетовский бал «Строки, вальс, бокал…»"
 category: "culture"
+interests: ["masterclass"]
 dates: [{"date":"2026-12-05","time":"16:00"}]
 price: "4 500 ₽"
 booking: {"url":"https://kursk-museum.tn-cloud.ru/event/B2C8E420A1924E60CAE0D76343541D15C04E5A42?utm_source=https%3A%2F%2Fwelcomekursk.ru&utm_medium=cpa&utm_campaign=bilety","label":"Купить билет"}
