@@ -591,6 +591,11 @@
             "label": "Instagram",
             "url": "https://www.instagram.com/kolokolschool_kursk/",
             "kind": "instagram"
+          },
+          {
+            "label": "Мой обзор",
+            "url": "https://www.instagram.com/reel/DhIsBoPIZ3U/?hvrq=MTZycW1rcjJ5eTR3cQ==",
+            "kind": "details"
           }
         ]
       }
