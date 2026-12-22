@@ -6,7 +6,7 @@ dates: [{"date":"2026-12-11","endDate":"2026-12-25"},{"date":"2027-01-11","endDa
 price: "350 ₽"
 booking: {"label":"Купить билет","url":"https://quicktickets.ru/kursk-direkciya-po-kinopokazu-i-pkmm/s248"}
 address: "Курск, улица Зелёная, 32"
-coordinates: [36.157909, 51.730764]
+coordinates: [36.157909,51.730764]
 announcement: "https://vk.ru/wall-73692990_11540"
 locationSource: "https://yandex.com/maps/8/kursk/house/zelyonaya_ulitsa_32/Z08YdwJnQEUOQFtrfXtycXtlZw%3D%3D/"
 coverSource: "https://vk.ru/wall-73692990_11497"
@@ -15,4 +15,4 @@ image: "/place-images/event-kinokvest-garri-pottera-2026-12-07-image-novogodniy-
 mapThumbnail: "/place-map-thumbnails/event-kinokvest-garri-pottera-2026-12-07-map-thumbnail-novogodniy-kinokvest-v-stile-garri-pottera-ba0dc75929.webp"
 ---
 
-Кинозамок дирекции превращается в Хогвартс: распределительная шляпа определит факультет, а дальше ждут испытания с героями любимых фильмов. Декабрьские сеансы уже распроданы. Запись открыта на 11–22 января; сборный квест проходит 12 января в 14:00. Возраст 6+.
+Кинозамок дирекции превращается в Хогвартс: распределительная шляпа определит факультет, а дальше ждут испытания с героями любимых фильмов. Запись на январские квесты открыта с 11 по 22 января. Сборные сеансы 12 и 14 января в 14:00. Цена 350 ₽, возраст 6+. Билеты на 14 января — https://quicktickets.ru/kursk-direkciya-po-kinopokazu-i-pkmm/s250.
