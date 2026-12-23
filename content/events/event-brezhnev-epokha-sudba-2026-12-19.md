@@ -3,11 +3,11 @@ title: "Леонид Брежнев. Человек эпохи. К 120-лети�
 category: "culture"
 venue: "Кластер «Поток»"
 dates: [{"date":"2026-12-19","endDate":"2027-02-16"}]
-price: null
+price: "250 ₽, для детей, студентов и пенсионеров 50 ₽"
 booking: null
 address: "Курск, улица Сонина, 2"
 coordinates: [36.193752,51.727951]
-announcement: "https://t.me/tic046/9480"
+announcement: "https://t.me/museumkursk/7057"
 coverSource: "https://t.me/dakursk/2962"
 coverReference: "https://t.me/dakursk/2962"
 locationSource: "https://yandex.ru/maps/8/kursk/house/ulitsa_sonina_2/Z08Ydw5jTkAFQFtrfXtzdnVmZQ%3D%3D/"
