@@ -2,7 +2,7 @@
 title: "Мастер-класс «Сенсорика»"
 category: "restaurant"
 interests: ["masterclass"]
-dates: [{"date":"2026-12-26"}]
+dates: [{"date":"2026-12-26","time":"12:00"}]
 price: "1 500 ₽ за человека"
 booking: {"url":"https://forms.yandex.ru/u/6b0d3833b9e5ca25f9400150","label":"Записаться на мастер-класс"}
 address: "Курск, ул. Ленина, 24/1"

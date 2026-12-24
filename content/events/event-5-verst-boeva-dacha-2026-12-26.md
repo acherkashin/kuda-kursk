@@ -7,7 +7,7 @@ price: "Бесплатно"
 booking: {"url":"https://5verst.ru/register/","label":"Зарегистрироваться и получить QR-код"}
 address: "Курск, Тускарная улица, 7, парк Боева Дача"
 coordinates: [36.209818,51.742172]
-announcement: "https://probeg.org/event/106938/"
+announcement: "https://vk.ru/wall-195330149_6067"
 locationSource: "https://5verst.ru/boevadacha/course/"
 coverSource: "https://vk.ru/wall-195330149_6045"
 coverReference: "https://vk.ru/wall-195330149_6045"
@@ -15,4 +15,4 @@ image: "/place-images/event-5-verst-boeva-dacha-2026-12-26-image-5-verst-boeva-d
 mapThumbnail: "/place-map-thumbnails/event-5-verst-boeva-dacha-2026-12-26-map-thumbnail-5-verst-boeva-dacha-236-d133491b43.webp"
 ---
 
-Субботний старт на пять километров в парке Боева Дача. Можно бежать или идти в своём темпе. Для фиксации результата зарегистрируйтесь один раз и возьмите личный QR-код.
+Беговой клуб «46 лам» проведёт праздничный старт на пять километров. Разминка в 8:45, после финиша — чай и сладости. Можно бежать или идти в своём темпе; для фиксации результата зарегистрируйтесь и возьмите личный QR-код.

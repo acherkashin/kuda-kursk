@@ -2,7 +2,7 @@
 title: "Книжный клуб «Кометы»: «Рождественские каникулы»"
 category: "culture"
 venue: "Тренинг-центр «Кометы»"
-dates: [{"date":"2026-12-27"}]
+dates: [{"date":"2026-12-27","time":"12:00"}]
 price: null
 booking: null
 address: "Курск, улица Ленина, 24/1"
