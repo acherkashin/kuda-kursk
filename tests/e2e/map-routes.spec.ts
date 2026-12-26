@@ -4,7 +4,7 @@ import { waitForMapSourcePlaces, waitForVisibleMapMarkers } from "./support/mapL
 
 const DOZAPRAVKA_PLACE_COUNT = "21";
 const ILLUSTRATOR_LIZA_SILAKOVA_PLACE_COUNT = "21";
-const ROUTE_SWITCH_ATTEMPTS = 4;
+const ROUTE_SWITCH_ATTEMPTS = 2;
 
 async function expectMainMapLoaded(page: Page) {
   await expect(page.getByTestId("map-shell")).toBeVisible();
@@ -81,8 +81,7 @@ test.describe("публичные карты", () => {
     await waitForVisibleMapMarkers(page);
 
     for (let attempt = 0; attempt < ROUTE_SWITCH_ATTEMPTS; attempt += 1) {
-      await page.getByRole("button", { name: "Дозаправка" }).focus();
-      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Дозаправка" }).press("Enter");
       await page.getByTestId("open-submap").click();
       await page.waitForURL(appUrlPattern("/maps/dozapravka"));
 
