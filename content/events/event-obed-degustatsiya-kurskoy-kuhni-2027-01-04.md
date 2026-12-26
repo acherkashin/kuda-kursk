@@ -7,7 +7,7 @@ price: "2 500 ₽"
 booking: {"url":"tel:+79107303828","label":"Забронировать место по телефону"}
 address: "Курск, улица 50 лет Октября, 4А · ресторан «Белая Акация»"
 coordinates: [36.162758,51.723534]
-announcement: "https://t.me/bahotel/3837"
+announcement: "https://vk.ru/wall-225768774_1203"
 coverSource: "https://vk.ru/wall-225768774_1189"
 coverReference: "https://vk.ru/wall-225768774_1189"
 locationSource: "https://www.openstreetmap.org/?mlat=51.723534&mlon=36.162758#map=19/51.723534/36.162758"
