@@ -26,7 +26,7 @@ import {
   type EventSelection
 } from "../domain/eventFilters";
 import { isEventCategorySlug, isEventDate, isEventInterestSlug, occursOnEventDate } from "../domain/events";
-import { EVENTS_MAP_SLUG, findMapBySlug, getMapPageTitle, mainMap } from "../domain/mapCatalog";
+import { EVENTS_MAP_SLUG, findMapBySlug, mainMap } from "../domain/mapCatalog";
 import { formatMapZoom, MAP_ZOOM_SEARCH_PARAM, parseMapZoom } from "../domain/mapUrlState";
 import {
   getAvailablePlaceCategories,
@@ -36,12 +36,14 @@ import {
 import { getPlaceId, type PlaceFeature } from "../domain/places";
 import type { RouteProvider } from "../domain/routeLinks";
 import { searchPlaces } from "../domain/search";
+import { createMapSeoMetadata } from "../domain/seoMetadata";
 import { createAnalyticsAdapter } from "../services/analytics/analyticsAdapter";
 import { readStoredAnalyticsConsent, storeAnalyticsConsent } from "../services/analytics/analyticsConsentStorage";
 import { loadYandexMetrika } from "../services/analytics/yandexMetrika";
 import { registerServiceWorker } from "../services/pwa/registerServiceWorker";
 import { usePwaInstallPrompt } from "../services/pwa/usePwaInstallPrompt";
 import { resolvePublicPath } from "../services/publicPath";
+import { updatePageMetadata } from "../services/updatePageMetadata";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useUpcomingEvents } from "./useUpcomingEvents";
 
@@ -150,7 +152,7 @@ export function App() {
 
   useEffect(() => {
     if (currentMap) {
-      document.title = getMapPageTitle(currentMap);
+      updatePageMetadata(createMapSeoMetadata(currentMap));
     }
   }, [currentMap]);
 

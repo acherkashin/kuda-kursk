@@ -41,7 +41,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,ico}"],
         globIgnores: ["event-page.html", `${EVENT_PAGES_PREFIX.slice(1)}**`],
         navigateFallback: `${githubPagesBase}index.html`,
-        navigateFallbackDenylist: [/^\/events(?:\/|$)/],
+        navigateFallbackAllowlist: [/^\/(?:\?.*)?$/, /^\/maps\/[a-z0-9-]+\/?(?:\?.*)?$/],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith("/data/"),
