@@ -4,7 +4,7 @@ category: "culture"
 venue: "Джаз-клуб Red Stone"
 dates: [{"date":"2026-12-27","time":"20:30"}]
 price: null
-booking: {"url":"https://kursk.qtickets.events/283298-novogodniy-kapustnik","label":"Купить билет"}
+booking: null
 address: "Курск, Верхняя Луговая улица, 32"
 coordinates: [36.180106,51.731282]
 announcement: "https://t.me/standup_kursk/1264"
@@ -15,4 +15,4 @@ image: "/place-images/event-novogodniy-kapustnik-red-stone-2026-12-27-image-novo
 mapThumbnail: "/place-map-thumbnails/event-novogodniy-kapustnik-red-stone-2026-12-27-map-thumbnail-novogodniy-kapustnik-de0b16e292.webp"
 ---
 
-Комики курского стендап-сообщества подведут итоги года и выступят в разных юмористических жанрах. Сбор гостей с 20:00.
+Комики курского стендап-сообщества подведут итоги года и выступят в разных юмористических жанрах. Сбор гостей с 20:00. Организатор сообщил, что свободных мест нет.
