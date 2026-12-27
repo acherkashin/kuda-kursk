@@ -31,15 +31,19 @@ export function ResultsSummary({ count, total, isFiltered, isEventsMap = false, 
   const emptyLabel = isEventsMap ? "В категории пока нет предстоящих мероприятий" : "В категории пока нет мест";
   const countText = isFiltered ? `${label} из ${total}` : isList ? label : `${label} на карте`;
 
+  const appearance = isList
+    ? "space-y-1 text-xs"
+    : "flex flex-wrap items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-[13px] shadow-[var(--shadow-rest)]";
+
   return (
     <div
-      className="flex flex-wrap items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-[13px] font-semibold text-[var(--color-text-secondary)] shadow-[var(--shadow-rest)] tabular-nums"
+      className={`font-semibold text-[var(--color-text-secondary)] tabular-nums ${appearance}`}
       data-testid="results-summary"
     >
-      <span className={`h-2 w-2 rounded-full ${isFiltered ? "bg-[var(--color-accent)]" : "bg-[var(--color-text)]"}`} aria-hidden="true" />
-      <span className="whitespace-nowrap">{emptyCategory ? emptyLabel : noUpcomingEvents && !hasDateFilter ? "Предстоящих мероприятий пока нет" : countText}</span>
+      {isList ? null : <span className={`h-2 w-2 rounded-full ${isFiltered ? "bg-[var(--color-accent)]" : "bg-[var(--color-text)]"}`} aria-hidden="true" />}
+      <span className={isList ? undefined : "whitespace-nowrap"}>{emptyCategory ? emptyLabel : noUpcomingEvents && !hasDateFilter ? "Предстоящих мероприятий пока нет" : countText}</span>
       {count === 0 && !emptyCategory && (!noUpcomingEvents || hasDateFilter) ? (
-        <div className="basis-full px-4 font-bold text-[var(--color-text)]" data-testid="empty-results">
+        <div className={`font-bold text-[var(--color-text)] ${isList ? "" : "basis-full px-4"}`} data-testid="empty-results">
           {hasDateFilter ? (hasOtherFilters ? "На эту дату с выбранными фильтрами событий не найдено" : "На эту дату событий не найдено") : "Ничего не нашлось"}
           {hasDateFilter && onDateReset ? <button type="button" className="ml-2 underline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]" onClick={onDateReset}>Сбросить дату</button> : null}
         </div>

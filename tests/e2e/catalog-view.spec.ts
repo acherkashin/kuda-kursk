@@ -6,6 +6,7 @@ import { fillSearchBox } from "./support/searchControls";
 
 const eventDate = "2031-03-11";
 const nextDate = "2031-03-12";
+const announcementUrl = "https://example.org/event-announcement";
 
 function eventFixture(
   id: string,
@@ -21,6 +22,7 @@ function eventFixture(
     properties: {
       id,
       categories: [category],
+      links: [{ kind: "details", label: "Открыть анонс", url: announcementUrl }],
       balloonContent: {
         name,
         description: "Программа мероприятия",
@@ -112,11 +114,12 @@ test("карта афиши и список сохраняют дату и по�
   await expect(eventLink).toBeVisible();
   await expect(list.getByRole("link", { name: /Выставка оригами/ })).toBeVisible();
 
+  await expect(eventLink).toHaveAttribute("href", appPath("/events/event-akvarel/"));
   await eventLink.click();
   const panel = page.getByTestId("place-details-panel");
   await expect(panel.getByRole("heading", { name: "Выставка акварели" })).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Страница мероприятия" }))
-    .toHaveAttribute("href", appPath("/events/event-akvarel/"));
+  await expect(panel.getByRole("link", { name: "Страница мероприятия" })).toHaveCount(0);
+  await expect(panel.getByRole("link", { name: "Открыть анонс" })).toHaveAttribute("href", announcementUrl);
   await panel.getByRole("button", { name: "Закрыть карточку" }).click();
   await expect(eventLink).toBeFocused();
 

@@ -32,12 +32,18 @@ export function CatalogList({ title, entries, state, summary, emptyCategoryHref,
 
   return (
     <section ref={scrollContainer} aria-labelledby="catalog-heading" aria-busy={state === "loading"} inert={detailsOpen} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="mx-auto w-full max-w-[932px] px-4 pt-3 pb-3 sm:pt-5">
-        <h1 id="catalog-heading" className="mb-3 text-2xl leading-tight font-bold tracking-tight text-[var(--color-text)] sm:text-3xl">{title}</h1>
+      <div className="mx-auto w-full max-w-[932px] px-4 pt-1 pb-3 sm:pt-2">
+        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1">
+          <h1 id="catalog-heading" className="text-2xl leading-tight font-bold tracking-tight text-[var(--color-text)] sm:text-3xl">{title}</h1>
+          {state === "ready" && summary ? (
+            <div aria-live="polite" className={entries.length ? "max-w-36 text-right sm:max-w-none" : "col-span-full"}>
+              {summary}
+            </div>
+          ) : null}
+        </div>
         {state === "loading" ? <p role="status" className="text-sm text-[var(--color-text-secondary)]">Загрузка…</p> : null}
         {state === "ready" ? (
           <>
-            {summary ? <div aria-live="polite" className="mb-3 w-fit max-w-full">{summary}</div> : null}
             {entries.length ? (
               <ul className="divide-y divide-[var(--color-line)] overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)]">
                 {entries.map(({ place, date }) => {

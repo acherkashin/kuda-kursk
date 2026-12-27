@@ -719,7 +719,6 @@ export function App() {
             place={activePlace}
             onClose={handlePlaceDetailsClose}
             focusOnOpen={isList}
-            eventPageHref={isList && activePlace.properties.event ? resolvePublicPath(eventPagePath(getPlaceId(activePlace))) : undefined}
             onRouteOpen={(provider: RouteProvider) => {
               analytics.track({ name: "route_opened", params: { placeId: activePlace.id, provider } });
             }}

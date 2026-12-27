@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { PlaceFeature } from "../../domain/places";
+import { ResultsSummary } from "../filters/ResultsSummary";
 import { CatalogList } from "./CatalogList";
 
 const place: PlaceFeature = {
@@ -26,6 +27,7 @@ const meta = {
     title: "Интересные места Курска",
     entries: [{ place, date: undefined }],
     state: "ready",
+    summary: <ResultsSummary count={1} total={1} isFiltered={false} isList />,
     detailsOpen: false,
     onSelect: () => undefined,
     getHref: () => "/maps/main/list/?place=park"
@@ -41,7 +43,7 @@ export const EmptyCategory: Story = {
   args: {
     title: "Афиша Курска — Экскурсии",
     entries: [],
-    summary: "Предстоящих мероприятий пока нет",
+    summary: <ResultsSummary count={0} total={0} isFiltered isList isEventsMap emptyCategory />,
     emptyCategoryHref: "/maps/events/list/",
     emptyCategoryLabel: "Вся афиша"
   }
