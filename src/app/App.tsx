@@ -1,4 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CatalogBottomControls } from "../components/catalog/CatalogBottomControls";
+import { CatalogViewLink } from "../components/catalog/CatalogViewLink";
+import { CatalogList } from "../components/catalog/CatalogList";
 import { AnalyticsConsent } from "../components/analytics-consent/AnalyticsConsent";
 import { AboutProjectDialog } from "../components/about-project/AboutProjectDialog";
 import { ResultsSummary } from "../components/filters/ResultsSummary";
@@ -19,13 +22,12 @@ import {
   filterPlacesByEventSelection,
   formatEventCategoriesParam,
   formatEventInterestsParam,
-  getAvailableEventInterests,
   parseEventCategoriesParam,
   parseEventInterestsParam,
   placeMatchesEventSelection,
   type EventSelection
 } from "../domain/eventFilters";
-import { isEventCategorySlug, isEventDate, isEventInterestSlug, occursOnEventDate } from "../domain/events";
+import { eventCategories, eventInterests, isEventCategorySlug, isEventDate, isEventInterestSlug, occursOnEventDate } from "../domain/events";
 import { EVENTS_MAP_SLUG, findMapBySlug, mainMap } from "../domain/mapCatalog";
 import { formatMapZoom, MAP_ZOOM_SEARCH_PARAM, parseMapZoom } from "../domain/mapUrlState";
 import {
@@ -36,7 +38,8 @@ import {
 import { getPlaceId, type PlaceFeature } from "../domain/places";
 import type { RouteProvider } from "../domain/routeLinks";
 import { searchPlaces } from "../domain/search";
-import { createMapSeoMetadata } from "../domain/seoMetadata";
+import { catalogListEntries, catalogListHeading, catalogPath, catalogSearchParams, catalogTarget, isListMapSlug, listCategories } from "../domain/catalogList";
+import { createListSeoMetadata, createMapSeoMetadata } from "../domain/seoMetadata";
 import { createAnalyticsAdapter } from "../services/analytics/analyticsAdapter";
 import { readStoredAnalyticsConsent, storeAnalyticsConsent } from "../services/analytics/analyticsConsentStorage";
 import { loadYandexMetrika } from "../services/analytics/yandexMetrika";
@@ -44,12 +47,17 @@ import { registerServiceWorker } from "../services/pwa/registerServiceWorker";
 import { usePwaInstallPrompt } from "../services/pwa/usePwaInstallPrompt";
 import { resolvePublicPath } from "../services/publicPath";
 import { updatePageMetadata } from "../services/updatePageMetadata";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { useUpcomingEvents } from "./useUpcomingEvents";
 
 const KurskMap = lazy(async () => ({ default: (await import("../components/map/KurskMap")).KurskMap }));
 const PlaceDetailsPanel = lazy(async () => ({ default: (await import("../components/place-details/PlaceDetailsPanel")).PlaceDetailsPanel }));
 const EMPTY_PLACES: PlaceFeature[] = [];
+
+function writeFacet(params: URLSearchParams, key: string, value: string | null) {
+  if (value) params.set(key, value);
+  else params.delete(key);
+}
 
 type MapLoad = { slug: string; places: PlaceFeature[] } | { slug: string; error: true };
 
@@ -76,43 +84,45 @@ export function App() {
     [analytics]
   );
   const pwaInstall = usePwaInstallPrompt({ onAppInstalled: handlePwaAppInstalled });
-  const { slug } = useParams();
+  const { slug, view, listCategory } = useParams();
+  const isList = view === "list";
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const searchParamsRef = useRef(new URLSearchParams(location.search));
+  const searchParams = useMemo(() => catalogSearchParams(location.search, listCategory), [listCategory, location.search]);
+  const searchParamsRef = useRef(searchParams);
   const isAboutOpen = searchParams.has("about");
   const currentMap = useMemo(() => findMapBySlug(slug), [slug]);
   const isEventsMap = currentMap?.slug === EVENTS_MAP_SLUG;
-  const showMapNavigation = currentMap?.slug === mainMap.slug || isEventsMap;
+  const listMapSlug = isListMapSlug(currentMap?.slug) ? currentMap.slug : undefined;
+  const showMapNavigation = listMapSlug !== undefined;
   const currentLoad = mapLoad && mapLoad.slug === currentMap?.slug ? mapLoad : null;
   const loadState = currentLoad ? "error" in currentLoad ? "error" : "ready" : "loading";
+  useLayoutEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!isList || loadState !== "loading" ||
+        params.has("date") || params.has(PLACE_CATEGORY_SEARCH_PARAM) || params.has(EVENT_INTERESTS_SEARCH_PARAM)) {
+      document.getElementById("catalog-preview")?.remove();
+    }
+  }, [isList, loadState, location.search]);
+
   const places = currentLoad && "places" in currentLoad ? currentLoad.places : EMPTY_PLACES;
   const { upcoming: basePlaces, today } = useUpcomingEvents(places, isEventsMap);
   const dateParam = searchParams.get("date");
   const selectedDate = isEventsMap && isEventDate(dateParam) && dateParam >= today ? dateParam : null;
   const datePlaces = useMemo(() => selectedDate ? basePlaces.filter((place) => place.properties.event && occursOnEventDate(place.properties.event.dates, selectedDate)) : basePlaces, [basePlaces, selectedDate]);
-  const availableCategories = useMemo(() => getAvailablePlaceCategories(basePlaces), [basePlaces]);
-  const availableInterests = useMemo(() => getAvailableEventInterests(basePlaces), [basePlaces]);
+  const placeCategories = useMemo(() => getAvailablePlaceCategories(basePlaces), [basePlaces]);
+  const pageCategory = listMapSlug && listCategory
+    ? listCategories(listMapSlug).find(({ slug }) => slug === listCategory)
+    : undefined;
+  const availableCategories = isEventsMap ? eventCategories : placeCategories;
   const interestsParam = searchParams.get(EVENT_INTERESTS_SEARCH_PARAM);
-  const activeInterests = useMemo(
-    () => parseEventInterestsParam(interestsParam).filter((interest) =>
-      availableInterests.some((category) => category.slug === interest)
-    ),
-    [availableInterests, interestsParam]
-  );
+  const activeInterests = useMemo(() => parseEventInterestsParam(interestsParam), [interestsParam]);
   const categoriesParam = searchParams.get(PLACE_CATEGORY_SEARCH_PARAM);
   const parsedCategory = parsePlaceCategory(categoriesParam);
-  const activeCategory =
-    parsedCategory && availableCategories.some((category) => category.slug === parsedCategory)
-      ? parsedCategory
-      : null;
-  const activeEventCategories = useMemo(
-    () => parseEventCategoriesParam(categoriesParam).filter((category) =>
-      availableCategories.some((candidate) => candidate.slug === category)
-    ),
-    [availableCategories, categoriesParam]
-  );
+  const activeCategory = parsedCategory &&
+    (listCategory === parsedCategory || placeCategories.some(({ slug }) => slug === parsedCategory))
+    ? parsedCategory : null;
+  const activeEventCategories = useMemo(() => parseEventCategoriesParam(categoriesParam), [categoriesParam]);
   const eventSelection = useMemo<EventSelection>(
     () => isEventsMap
       ? { categories: activeEventCategories, interests: activeInterests }
@@ -127,7 +137,11 @@ export function App() {
   const selectedPlaceId = searchParams.get("place")?.trim() ?? "";
   const mapZoom = parseMapZoom(searchParams.get(MAP_ZOOM_SEARCH_PARAM)) ?? undefined;
   const visiblePlaces = useMemo(() => searchPlaces(categoryPlaces, query), [categoryPlaces, query]);
-  const eventGroups = useMemo(() => isEventsMap ? groupEventMarkers(visiblePlaces) : [], [isEventsMap, visiblePlaces]);
+  const listEntries = useMemo(
+    () => isList && listMapSlug ? catalogListEntries(visiblePlaces, listMapSlug, selectedDate ?? today) : [],
+    [isList, listMapSlug, selectedDate, today, visiblePlaces]
+  );
+  const eventGroups = useMemo(() => !isList && isEventsMap ? groupEventMarkers(visiblePlaces) : [], [isEventsMap, isList, visiblePlaces]);
   const mapPlaces = useMemo(() => isEventsMap ? eventGroups.map((group) => ({
     ...group[0]!, properties: { ...group[0]!.properties, eventMarkerLabel: selectedDate ? formatBadgeDate(selectedDate) : eventMarkerLabel(group), eventGroupCount: group.length }
   })) : visiblePlaces, [eventGroups, isEventsMap, selectedDate, visiblePlaces]);
@@ -147,24 +161,33 @@ export function App() {
   const hasFloatingNotice = hasAnalyticsNotice || showPwaInstallNotice;
 
   useEffect(() => {
-    searchParamsRef.current = new URLSearchParams(location.search);
-  }, [location.search]);
+    searchParamsRef.current = searchParams;
+  }, [searchParams]);
 
   useEffect(() => {
-    if (currentMap) {
+    if (!currentMap) return;
+    if (isList && listMapSlug) {
+      const metadata = createListSeoMetadata(currentMap, listMapSlug, pageCategory);
+      const hasDynamicFilters = [...new URLSearchParams(location.search).keys()]
+        .some((key) => key === "date" || key === PLACE_CATEGORY_SEARCH_PARAM || key === EVENT_INTERESTS_SEARCH_PARAM);
+      updatePageMetadata({ ...metadata, noIndex: hasDynamicFilters });
+    } else {
       updatePageMetadata(createMapSeoMetadata(currentMap));
     }
-  }, [currentMap]);
+  }, [currentMap, isList, listMapSlug, location.search, pageCategory]);
 
   const updateSearchParams = useCallback(
     (update: (nextSearchParams: URLSearchParams) => void, options?: { replace?: boolean }) => {
       const nextSearchParams = new URLSearchParams(searchParamsRef.current);
-
       update(nextSearchParams);
       searchParamsRef.current = nextSearchParams;
-      setSearchParams(nextSearchParams, options);
+
+      const target = isList && listMapSlug
+        ? catalogTarget(listMapSlug, "list", nextSearchParams)
+        : { pathname: location.pathname, search: nextSearchParams.toString() };
+      navigate({ ...target, hash: location.hash }, options);
     },
-    [setSearchParams]
+    [isList, listMapSlug, location.hash, location.pathname, navigate]
   );
 
   useEffect(() => {
@@ -178,9 +201,10 @@ export function App() {
   }, []);
 
   const requestPlacesFit = useCallback((placesToFit: PlaceFeature[]) => {
+    if (isList) return;
     fitBoundsRequestIdRef.current += 1;
     setFitBoundsRequest({ id: fitBoundsRequestIdRef.current, places: placesToFit });
-  }, []);
+  }, [isList]);
 
   useEffect(() => {
     if (!currentMap) {
@@ -216,7 +240,7 @@ export function App() {
 
   const dateFitKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!isEventsMap || loadState !== "ready") { dateFitKeyRef.current = null; return; }
+    if (isList || !isEventsMap || loadState !== "ready") { dateFitKeyRef.current = null; return; }
     const key = selectedDate ?? "all";
     if (dateFitKeyRef.current === key) return;
     const initial = dateFitKeyRef.current === null;
@@ -225,10 +249,11 @@ export function App() {
       setActiveEventGroupKey(null);
       requestPlacesFit(visiblePlaces);
     }
-  }, [isEventsMap, loadState, requestPlacesFit, selectedDate, visiblePlaces]);
+  }, [isEventsMap, isList, loadState, requestPlacesFit, selectedDate, visiblePlaces]);
 
   useEffect(() => {
-    if (loadState !== "ready" || !currentMap || (!activeCategory && !isEventsMap)) {
+    if (isList || loadState !== "ready" || !currentMap || (!activeCategory && !isEventsMap)) {
+      handledAutomaticFitKeyRef.current = null;
       return;
     }
 
@@ -244,57 +269,28 @@ export function App() {
     if (!selectedDate && mapZoom === undefined && !selectedPlaceId) {
       requestPlacesFit(categoryPlaces);
     }
-  }, [activeCategory, activeEventCategories, activeInterests, categoryPlaces, currentMap, isEventsMap, loadState, mapZoom, requestPlacesFit, selectedDate, selectedPlaceId]);
+  }, [activeCategory, activeEventCategories, activeInterests, categoryPlaces, currentMap, isEventsMap, isList, loadState, mapZoom, requestPlacesFit, selectedDate, selectedPlaceId]);
 
   useEffect(() => {
-    if (loadState !== "ready" || !currentMap) {
-      return;
-    }
+    if (loadState !== "ready" || !currentMap) return;
+    const category = isEventsMap ? formatEventCategoriesParam(activeEventCategories) : activeCategory;
+    const interests = isEventsMap ? formatEventInterestsParam(activeInterests) : null;
 
-    if (!isEventsMap && searchParams.has(PLACE_CATEGORY_SEARCH_PARAM) && !activeCategory) {
-      updateSearchParams((nextSearchParams) => {
-        nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
+    const normalized = new URLSearchParams(searchParamsRef.current);
+    writeFacet(normalized, PLACE_CATEGORY_SEARCH_PARAM, category);
+    if (isEventsMap) writeFacet(normalized, EVENT_INTERESTS_SEARCH_PARAM, interests);
+
+    const target = isList && listMapSlug
+      ? catalogTarget(listMapSlug, "list", normalized)
+      : { pathname: location.pathname, search: normalized.size ? `?${normalized}` : "" };
+    if (target.pathname !== location.pathname || target.search !== location.search) {
+      updateSearchParams((params) => {
+        writeFacet(params, PLACE_CATEGORY_SEARCH_PARAM, category);
+        if (isEventsMap) writeFacet(params, EVENT_INTERESTS_SEARCH_PARAM, interests);
       }, { replace: true });
     }
-  }, [activeCategory, currentMap, isEventsMap, loadState, searchParams, updateSearchParams]);
-
-  useEffect(() => {
-    if (loadState !== "ready" || !currentMap || !isEventsMap || !searchParams.has(PLACE_CATEGORY_SEARCH_PARAM)) {
-      return;
-    }
-
-    const normalizedCategories = formatEventCategoriesParam(activeEventCategories);
-    if (normalizedCategories === categoriesParam) {
-      return;
-    }
-
-    updateSearchParams((nextSearchParams) => {
-      if (normalizedCategories) {
-        nextSearchParams.set(PLACE_CATEGORY_SEARCH_PARAM, normalizedCategories);
-      } else {
-        nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
-      }
-    }, { replace: true });
-  }, [activeEventCategories, categoriesParam, currentMap, isEventsMap, loadState, searchParams, updateSearchParams]);
-
-  useEffect(() => {
-    if (loadState !== "ready" || !currentMap || !isEventsMap || !searchParams.has(EVENT_INTERESTS_SEARCH_PARAM)) {
-      return;
-    }
-
-    const normalizedInterests = formatEventInterestsParam(activeInterests);
-    if (normalizedInterests === interestsParam) {
-      return;
-    }
-
-    updateSearchParams((nextSearchParams) => {
-      if (normalizedInterests) {
-        nextSearchParams.set(EVENT_INTERESTS_SEARCH_PARAM, normalizedInterests);
-      } else {
-        nextSearchParams.delete(EVENT_INTERESTS_SEARCH_PARAM);
-      }
-    }, { replace: true });
-  }, [activeInterests, currentMap, interestsParam, isEventsMap, loadState, searchParams, updateSearchParams]);
+  }, [activeCategory, activeEventCategories, activeInterests, currentMap, isEventsMap,
+    isList, listMapSlug, loadState, location.pathname, location.search, updateSearchParams]);
 
   useEffect(() => {
     if (loadState !== "ready" || !currentMap) {
@@ -383,7 +379,7 @@ export function App() {
   );
 
   const handleMapNavigate = useCallback((to: string) => {
-    const opensEventsMap = to === `/maps/${EVENTS_MAP_SLUG}`;
+    const opensEventsMap = to === catalogPath(EVENTS_MAP_SLUG, isList ? "list" : "map");
     if (opensEventsMap === isEventsMap) {
       return;
     }
@@ -391,10 +387,10 @@ export function App() {
     analytics.track({
       name: opensEventsMap ? "map_mode_events_selected" : "map_mode_places_selected"
     });
-  }, [analytics, isEventsMap]);
+  }, [analytics, isEventsMap, isList]);
 
   const handlePlaceSelect = useCallback(
-    (place: PlaceFeature, source: "map") => {
+    (place: PlaceFeature, source: "map" | "list") => {
       setActiveEventGroupKey(null);
       updateSearchParams((nextSearchParams) => {
         nextSearchParams.set("place", getPlaceId(place));
@@ -461,139 +457,53 @@ export function App() {
     setActivePlace(null);
   }, [updateSearchParams]);
 
-  const handleCategorySelect = useCallback(
-    (slug: string) => {
-      const selectedCategory = parsePlaceCategory(slug);
+  const applySelection = useCallback((next: EventSelection, shouldFit: boolean) => {
+    if (!isList && shouldFit) {
+      handledAutomaticFitKeyRef.current = currentMap
+        ? `${currentMap.slug}:${next.categories.join(",")}:${next.interests.join(",")}`
+        : null;
+      requestPlacesFit(filterPlacesByEventSelection(datePlaces, next));
+    }
+    const clearPlace = activePlace && !placeMatchesEventSelection(activePlace, next);
+    if (clearPlace) setActivePlace(null);
+    updateSearchParams((params) => {
+      writeFacet(params, PLACE_CATEGORY_SEARCH_PARAM, next.categories.join(",") || null);
+      if (isEventsMap) writeFacet(params, EVENT_INTERESTS_SEARCH_PARAM, next.interests.join(",") || null);
+      if (clearPlace) params.delete("place");
+    });
+  }, [activePlace, currentMap, datePlaces, isEventsMap, isList, requestPlacesFit, updateSearchParams]);
 
-      if (!selectedCategory) {
-        return;
+  const handleCategorySelect = useCallback((slug: string) => {
+    if (isEventsMap) {
+      if (isEventCategorySlug(slug)) {
+        const removal = activeEventCategories.includes(slug);
+        analytics.track({ name: "events_category_selected", params: { category: slug, action: removal ? "cleared" : "selected" } });
+        const categories = removal ? activeEventCategories.filter((item) => item !== slug) : [...activeEventCategories, slug];
+        applySelection({ ...eventSelection, categories: parseEventCategoriesParam(categories.join(",")) }, !removal);
+      } else if (isEventInterestSlug(slug)) {
+        const removal = activeInterests.includes(slug);
+        analytics.track({ name: "events_interests_filter_changed", params: { interest: slug, action: removal ? "cleared" : "selected" } });
+        const interests = removal ? activeInterests.filter((item) => item !== slug) : [...activeInterests, slug];
+        applySelection({ ...eventSelection, interests: parseEventInterestsParam(interests.join(",")) }, !removal);
       }
+      return;
+    }
 
-      if (isEventsMap && isEventCategorySlug(selectedCategory)) {
-        const isSelected = activeEventCategories.includes(selectedCategory);
-        const nextCategories = parseEventCategoriesParam(
-          (isSelected
-            ? activeEventCategories.filter((category) => category !== selectedCategory)
-            : [...activeEventCategories, selectedCategory]).join(",")
-        );
-        analytics.track({
-          name: "events_category_selected",
-          params: { category: selectedCategory, action: isSelected ? "cleared" : "selected" }
-        });
-
-        const nextSelection: EventSelection = { categories: nextCategories, interests: activeInterests };
-
-        if (!isSelected) {
-          handledAutomaticFitKeyRef.current = currentMap
-            ? `${currentMap.slug}:${nextCategories.join(",")}:${activeInterests.join(",")}`
-            : null;
-          requestPlacesFit(filterPlacesByEventSelection(datePlaces, nextSelection));
-        }
-
-        if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
-          setActivePlace(null);
-        }
-
-        updateSearchParams((nextSearchParams) => {
-          const categoriesValue = formatEventCategoriesParam(nextCategories);
-          if (categoriesValue) {
-            nextSearchParams.set(PLACE_CATEGORY_SEARCH_PARAM, categoriesValue);
-          } else {
-            nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
-          }
-
-          if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
-            nextSearchParams.delete("place");
-          }
-        });
-        return;
-      }
-
-      const nextCategory = activeCategory === selectedCategory ? null : selectedCategory;
-      const nextSelection: EventSelection = { categories: nextCategory ? [nextCategory] : [], interests: [] };
-
-      if (nextCategory) {
-        handledAutomaticFitKeyRef.current = currentMap ? `${currentMap.slug}:${nextCategory}:` : null;
-        requestPlacesFit(filterPlacesByEventSelection(datePlaces, nextSelection));
-      }
-
-      if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
-        setActivePlace(null);
-      }
-
-      updateSearchParams((nextSearchParams) => {
-        if (nextCategory) {
-          nextSearchParams.set(PLACE_CATEGORY_SEARCH_PARAM, nextCategory);
-        } else {
-          nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
-        }
-
-        if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
-          nextSearchParams.delete("place");
-        }
-      });
-    },
-    [activeCategory, activeEventCategories, activeInterests, activePlace, analytics, currentMap, datePlaces, isEventsMap, requestPlacesFit, updateSearchParams]
-  );
-
-  const handleInterestToggle = useCallback(
-    (slug: string) => {
-      if (!isEventInterestSlug(slug)) {
-        return;
-      }
-
-      const isRemoving = activeInterests.includes(slug);
-      const nextInterests = parseEventInterestsParam(
-        (isRemoving ? activeInterests.filter((interest) => interest !== slug) : [...activeInterests, slug]).join(",")
-      );
-      analytics.track({
-        name: "events_interests_filter_changed",
-        params: { interest: slug, action: isRemoving ? "cleared" : "selected" }
-      });
-
-      const nextSelection: EventSelection = { categories: activeEventCategories, interests: nextInterests };
-
-      if (!isRemoving) {
-        handledAutomaticFitKeyRef.current = currentMap
-          ? `${currentMap.slug}:${activeEventCategories.join(",")}:${nextInterests.join(",")}`
-          : null;
-        requestPlacesFit(filterPlacesByEventSelection(datePlaces, nextSelection));
-      }
-
-      if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
-        setActivePlace(null);
-      }
-
-      updateSearchParams((nextSearchParams) => {
-        const interestsValue = formatEventInterestsParam(nextInterests);
-        if (interestsValue) {
-          nextSearchParams.set(EVENT_INTERESTS_SEARCH_PARAM, interestsValue);
-        } else {
-          nextSearchParams.delete(EVENT_INTERESTS_SEARCH_PARAM);
-        }
-
-        if (activePlace && !placeMatchesEventSelection(activePlace, nextSelection)) {
-          nextSearchParams.delete("place");
-        }
-      });
-    },
-    [activeEventCategories, activeInterests, activePlace, analytics, currentMap, datePlaces, requestPlacesFit, updateSearchParams]
-  );
+    const category = parsePlaceCategory(slug);
+    if (!category) return;
+    const selected = activeCategory !== category;
+    applySelection({ categories: selected ? [category] : [], interests: [] }, selected);
+  }, [activeCategory, activeEventCategories, activeInterests, analytics, applySelection, eventSelection, isEventsMap]);
 
   const handleFiltersReset = useCallback(() => {
     if (isEventsMap && activeEventCategories.length) {
       analytics.track({ name: "events_category_selected", params: { category: "all", action: "cleared" } });
     }
-
     if (activeInterests.length) {
       analytics.track({ name: "events_interests_filter_changed", params: { interest: "all", action: "cleared" } });
     }
-
-    updateSearchParams((nextSearchParams) => {
-      nextSearchParams.delete(PLACE_CATEGORY_SEARCH_PARAM);
-      nextSearchParams.delete(EVENT_INTERESTS_SEARCH_PARAM);
-    });
-  }, [activeEventCategories, activeInterests, analytics, isEventsMap, updateSearchParams]);
+    applySelection({ categories: [], interests: [] }, false);
+  }, [activeEventCategories, activeInterests, analytics, applySelection, isEventsMap]);
 
   const handleDateChange = useCallback((date: string | null) => {
     if (date && (!isEventDate(date) || date < today)) return;
@@ -680,22 +590,71 @@ export function App() {
     });
   }, [analytics, pwaInstall]);
 
+  const isEmptyCategory = Boolean(pageCategory && !basePlaces.some((place) => placeMatchesEventSelection(place, eventSelection)));
+  const resultsSummary = (
+    <ResultsSummary
+      isList={isList}
+      emptyCategory={isEmptyCategory}
+      count={visiblePlaces.length}
+      total={basePlaces.length}
+      isFiltered={isFiltered}
+      isEventsMap={isEventsMap}
+      hasDateFilter={!!selectedDate}
+      hasOtherFilters={hasActiveSearch || eventSelection.categories.length > 0 || activeInterests.length > 0}
+      onDateReset={() => handleDateChange(null)}
+    />
+  );
+  const nextView = isList ? "map" : "list";
+  const viewTarget = listMapSlug ? catalogTarget(listMapSlug, nextView, searchParams) : undefined;
+
+  function handleViewNavigate() {
+    setActiveEventGroupKey(null);
+    analytics.track({ name: "map_view_changed", params: { section: isEventsMap ? "events" : "places", view: nextView } });
+  }
+
+  const loadError = loadState === "error" ? (
+    <div
+      className="max-w-[320px] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-muted)] shadow-[var(--shadow-panel)]"
+      role="alert"
+    >
+      {isEventsMap ? "Не удалось загрузить мероприятия" : "Не удалось загрузить места"}
+    </div>
+  ) : null;
+  const notice = (
+    <>
+      {showPwaInstallNotice ? (
+        <PwaInstallNotice
+          installMode={pwaInstall.installMode}
+          isStacked={showMapNavigation}
+          platform={pwaInstall.platform}
+          onDismiss={handlePwaInstallDismiss}
+          onInstallClick={() => handlePwaInstallClick("floating_notice")}
+        />
+      ) : null}
+      {ANALYTICS_CONSENT_UI_ENABLED ? (
+        <AnalyticsConsent
+          consent={analyticsConsent}
+          isStacked={showMapNavigation}
+          isSuppressed={hasActivePlace || isAboutOpen}
+          onChange={handleConsentChange}
+        />
+      ) : null}
+    </>
+  );
+
   return (
     <main
-      className="relative h-dvh min-h-dvh w-full overflow-hidden bg-[var(--color-page)]"
+      className={`relative h-dvh min-h-dvh w-full overflow-hidden bg-[var(--color-page)] ${isList ? "flex flex-col" : ""}`}
       data-details-open={hasActivePlace ? "true" : "false"}
       data-notice-open={hasFloatingNotice ? "true" : "false"}
     >
       {!currentMap ? <PublicMapFallback slug={slug ?? ""} /> : null}
-      {loadState === "error" ? (
-        <div
-          className="absolute right-[max(16px,env(safe-area-inset-right))] bottom-[max(16px,env(safe-area-inset-bottom))] z-2 max-w-[min(320px,calc(100vw-32px))] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-muted)] shadow-[var(--shadow-panel)]"
-          role="alert"
-        >
-          {isEventsMap ? "Не удалось загрузить мероприятия" : "Не удалось загрузить места"}
+      {loadError && !viewTarget ? (
+        <div className="absolute right-[max(16px,env(safe-area-inset-right))] bottom-[max(16px,env(safe-area-inset-bottom))] z-2 max-w-[calc(100vw-32px)]">
+          {loadError}
         </div>
       ) : null}
-      {currentMap ? (
+      {currentMap && !isList ? (
         <Suspense fallback={<MapFallback state="loading" />}>
           <KurskMap
             key={isEventsMap ? EVENTS_MAP_SLUG : "places"}
@@ -731,41 +690,43 @@ export function App() {
             onBackToMain={showMapNavigation ? undefined : handleBackToMain}
             showMapNavigation={showMapNavigation}
             onMapNavigate={handleMapNavigate}
+            isList={isList}
             onCategorySelect={handleCategorySelect}
-            availableInterests={isEventsMap ? availableInterests : []}
+            availableInterests={isEventsMap ? eventInterests : []}
             activeInterests={activeInterests}
-            onInterestToggle={handleInterestToggle}
+            onInterestToggle={handleCategorySelect}
             onFiltersReset={handleFiltersReset}
           />
-          {loadState === "ready" ? (
+          {loadState === "ready" && !viewTarget ? (
             <div className="map-results-ui fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-[max(16px,env(safe-area-inset-left))] z-3 max-w-[min(420px,calc(100vw-32px))] max-[700px]:bottom-[max(12px,env(safe-area-inset-bottom))] max-[700px]:left-[max(12px,env(safe-area-inset-left))]">
-              <ResultsSummary
-                count={visiblePlaces.length}
-                total={basePlaces.length}
-                isFiltered={isFiltered}
-                isEventsMap={isEventsMap}
-                hasDateFilter={!!selectedDate}
-                hasOtherFilters={hasActiveSearch || eventSelection.categories.length > 0 || activeInterests.length > 0}
-                onDateReset={() => handleDateChange(null)}
-              />
+              {resultsSummary}
             </div>
-          ) : null}
-          {showPwaInstallNotice ? (
-            <PwaInstallNotice
-              installMode={pwaInstall.installMode}
-              platform={pwaInstall.platform}
-              onDismiss={handlePwaInstallDismiss}
-              onInstallClick={() => handlePwaInstallClick("floating_notice")}
-            />
           ) : null}
         </>
       ) : null}
-      {activeEventGroup ? <EventGroupPanel places={activeEventGroup} onClose={() => setActiveEventGroupKey(null)} onSelect={(place) => handlePlaceSelect(place, "map")} /> : null}
+      {isList && listMapSlug ? (
+        <CatalogList
+          key={listMapSlug}
+          title={catalogListHeading(listMapSlug, pageCategory)}
+          entries={listEntries}
+          state={loadState}
+          summary={resultsSummary}
+          emptyCategoryHref={isEmptyCategory ? resolvePublicPath(catalogPath(listMapSlug, "list")) : undefined}
+          emptyCategoryLabel={isEventsMap ? "Вся афиша" : "Все места"}
+          detailsOpen={hasActivePlace}
+          onSelect={(place) => handlePlaceSelect(place, "list")}
+          getHref={(place) => resolvePublicPath(place.properties.event
+            ? eventPagePath(getPlaceId(place))
+            : `${location.pathname}?${new URLSearchParams({ place: getPlaceId(place) })}`)}
+        />
+      ) : null}
+      {!isList && activeEventGroup ? <EventGroupPanel places={activeEventGroup} onClose={() => setActiveEventGroupKey(null)} onSelect={(place) => handlePlaceSelect(place, "map")} /> : null}
       {activePlace ? (
         <Suspense fallback={null}>
           <PlaceDetailsPanel
             place={activePlace}
             onClose={handlePlaceDetailsClose}
+            focusOnOpen={isList}
             onRouteOpen={(provider: RouteProvider) => {
               analytics.track({ name: "route_opened", params: { placeId: activePlace.id, provider } });
             }}
@@ -797,9 +758,15 @@ export function App() {
         showAnalyticsSettings={ANALYTICS_CONSENT_UI_ENABLED}
         onClose={handleAboutClose}
       />
-      {ANALYTICS_CONSENT_UI_ENABLED ? (
-        <AnalyticsConsent consent={analyticsConsent} isSuppressed={hasActivePlace || isAboutOpen} onChange={handleConsentChange} />
-      ) : null}
+      {viewTarget ? (
+        <CatalogBottomControls
+          view={isList ? "list" : "map"}
+          viewLink={<CatalogViewLink to={{ ...viewTarget, hash: location.hash }} view={nextView} onNavigate={handleViewNavigate} />}
+          isViewLinkHidden={hasActivePlace || isAboutOpen}
+          status={loadError ?? (loadState === "ready" && !isList && !hasActivePlace ? resultsSummary : null)}
+          notice={notice}
+        />
+      ) : notice}
     </main>
   );
 }

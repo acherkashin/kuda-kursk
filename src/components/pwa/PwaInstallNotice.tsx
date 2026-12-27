@@ -6,6 +6,7 @@ import { IconButton } from "../ui/IconButton";
 
 type PwaInstallNoticeProps = {
   installMode: PwaInstallMode;
+  isStacked?: boolean;
   platform: PwaInstallPlatform;
   onDismiss: () => void;
   onInstallClick: () => void;
@@ -19,7 +20,7 @@ function IosInstallSteps() {
   );
 }
 
-export function PwaInstallNotice({ installMode, onDismiss, onInstallClick, platform }: PwaInstallNoticeProps) {
+export function PwaInstallNotice({ installMode, isStacked = false, onDismiss, onInstallClick, platform }: PwaInstallNoticeProps) {
   const [isInstructionVisible, setIsInstructionVisible] = useState(false);
   const isIosManual = installMode === "manual-ios";
   const InstallIcon = platform === "ios" ? ShareIcon : DownloadIcon;
@@ -40,9 +41,13 @@ export function PwaInstallNotice({ installMode, onDismiss, onInstallClick, platf
     return null;
   }
 
+  const placement = isStacked
+    ? "w-full"
+    : "fixed right-[max(12px,env(safe-area-inset-right))] bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] z-5";
+
   return (
     <section
-      className="fixed right-[max(12px,env(safe-area-inset-right))] bottom-[max(12px,env(safe-area-inset-bottom))] left-[max(12px,env(safe-area-inset-left))] z-5 grid gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-2.5 shadow-[var(--shadow-rest)] min-[701px]:hidden"
+      className={`grid gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-2.5 shadow-[var(--shadow-rest)] min-[701px]:hidden ${placement}`}
       aria-label="Установка приложения"
       data-testid="pwa-install-notice"
     >

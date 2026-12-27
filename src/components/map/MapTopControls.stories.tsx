@@ -129,3 +129,8 @@ export const MobileSearch: Story = {
     if (trigger) await userEvent.click(trigger);
   }
 };
+
+export const ListView: Story = {
+  args: { isList: true },
+  parameters: { mapPath: "/maps/main/list/" }
+};

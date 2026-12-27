@@ -40,6 +40,8 @@ export default defineConfig({
         clientsClaim: true,
         globPatterns: ["**/*.{js,css,html,ico}"],
         globIgnores: ["event-page.html", `${EVENT_PAGES_PREFIX.slice(1)}**`],
+        // Параметры списка обрабатывает React, а Workbox берёт тот же HTML из precache.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^(category|interests|date|place|about|zoom)$/],
         navigateFallback: `${githubPagesBase}index.html`,
         navigateFallbackAllowlist: [/^\/(?:\?.*)?$/, /^\/maps\/[a-z0-9-]+\/?(?:\?.*)?$/],
         runtimeCaching: [

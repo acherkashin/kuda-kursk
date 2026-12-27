@@ -1,24 +1,18 @@
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
+import { catalogPath, isListMapSlug } from "../src/domain/catalogList";
 import { EVENT_PAGES_PREFIX, eventPagePath, isEventId } from "../src/domain/eventPage";
 import { findMapBySlug, mainMap, publicMaps } from "../src/domain/mapCatalog";
 import { createMapSeoMetadata, getSeoMetaTags, SITE_ORIGIN, type SeoMetadata } from "../src/domain/seoMetadata";
 import { readEventRecords, type EventFeature } from "./eventContent";
+import { createCatalogListPages, escapeHtml, pathWithBase } from "./renderCatalogList";
 import { createEventPage } from "./renderEventPage";
 
 const EVENT_PAGE_TEMPLATE = "event-page.html";
 const EVENT_CONTENT_MARKER = "<!-- EVENT:CONTENT -->";
 const SEO_BLOCK_PATTERN = /<!-- SEO:START -->[\s\S]*?<!-- SEO:END -->/;
 const VALID_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
 
 function escapeXml(value: string): string {
   return escapeHtml(value).replaceAll("'", "&apos;");
@@ -60,11 +54,25 @@ function renderRobots(): string {
   return `User-agent: *\nAllow: /\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
 }
 
-function createSitemap(eventIds: string[]): string {
+function createSitemap(eventIds: string[], listUrls: string[]): string {
   return renderSitemap([
     ...publicMaps.map((map) => createMapSeoMetadata(map).canonicalUrl),
+    ...listUrls,
     ...eventIds.map((id) => new URL(eventPagePath(id), SITE_ORIGIN).href)
   ]);
+}
+
+function withCatalogMarkup(template: string, markup: string, isList = false) {
+  const root = '<div id="root"></div>';
+  if (!template.includes(root)) throw new Error("Index template does not contain its root");
+  return template.replace(root, () => isList
+    ? `<div id="catalog-preview">${markup}</div>${root}`
+    : `<div id="root">${markup}</div>`);
+}
+
+function mapListLink(slug: string, base: string) {
+  const url = escapeHtml(pathWithBase(base, catalogPath(slug, "list")));
+  return `<p><a href="${url}">${slug === mainMap.slug ? "Список мест" : "Список мероприятий"}</a></p>`;
 }
 
 function renderEventDocument(template: string, feature: EventFeature) {
@@ -99,7 +107,8 @@ export function generateSeoArtifacts(): Plugin {
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url ?? "/", "http://localhost");
         const slug = /^\/maps\/([^/]+)$/.exec(url.pathname)?.[1];
-        if (!findMapBySlug(slug)) {
+        const listRoute = /^\/maps\/(?:main|events)\/list(?:\/[a-z0-9-]+)?$/.test(url.pathname);
+        if (!findMapBySlug(slug) && !listRoute) {
           next();
           return;
         }
@@ -121,9 +130,30 @@ export function generateSeoArtifacts(): Plugin {
             const records = await readEventRecords(resolvedConfig.root);
             response.setHeader("Content-Type", "application/xml; charset=utf-8");
             response.setHeader("Cache-Control", "no-cache");
-            response.end(createSitemap(records.map(({ feature }) => feature.id)));
+            const pages = await createCatalogListPages(resolvedConfig.root, resolvedConfig.base, records.map(({ feature }) => feature));
+            response.end(createSitemap(records.map(({ feature }) => feature.id), pages.map(({ metadata }) => metadata.canonicalUrl)));
           };
           void serveSitemap().catch(next);
+          return;
+        }
+        if (pathname && /^\/maps\/(?:main|events)\/list(?:\/[a-z0-9-]+)?\/?$/.test(pathname)) {
+          const serveListPage = async () => {
+            const [records, template] = await Promise.all([
+              readEventRecords(resolvedConfig.root),
+              readFile(path.join(resolvedConfig.root, "index.html"), "utf8")
+            ]);
+            const pages = await createCatalogListPages(resolvedConfig.root, resolvedConfig.base, records.map(({ feature }) => feature));
+            const page = pages.find((candidate) => candidate.pathname === pathname.replace(/\/?$/, "/"));
+            if (!page) {
+              next();
+              return;
+            }
+            response.setHeader("Content-Type", "text/html; charset=utf-8");
+            response.setHeader("Cache-Control", "no-cache");
+            const html = withCatalogMarkup(replaceSeoBlock(template, page.metadata), page.markup, true);
+            response.end(await server.transformIndexHtml(pathname, html));
+          };
+          void serveListPage().catch(next);
           return;
         }
         if (!pathname?.startsWith(EVENT_PAGES_PREFIX)) {
@@ -167,7 +197,10 @@ export function generateSeoArtifacts(): Plugin {
         const routeDirectory = path.join(outputDirectory, "maps", map.slug);
         await mkdir(routeDirectory, { recursive: true });
         const metadata = createMapSeoMetadata(map);
-        await writeFile(path.join(routeDirectory, "index.html"), replaceSeoBlock(indexHtml, metadata));
+        const html = replaceSeoBlock(indexHtml, metadata);
+        await writeFile(path.join(routeDirectory, "index.html"), isListMapSlug(map.slug)
+          ? withCatalogMarkup(html, mapListLink(map.slug, resolvedConfig.base))
+          : html);
       }
 
       for (const { feature } of eventRecords) {
@@ -177,10 +210,17 @@ export function generateSeoArtifacts(): Plugin {
         await writeFile(path.join(routeDirectory, "index.html"), document.html);
       }
 
+      const listPages = await createCatalogListPages(resolvedConfig.root, resolvedConfig.base, eventRecords.map(({ feature }) => feature));
+      await Promise.all(listPages.map(async ({ pathname, metadata, markup }) => {
+        const directory = path.join(outputDirectory, pathname);
+        await mkdir(directory, { recursive: true });
+        await writeFile(path.join(directory, "index.html"), withCatalogMarkup(replaceSeoBlock(indexHtml, metadata), markup, true));
+      }));
+
       await Promise.all([
         unlink(eventTemplatePath),
         writeFile(path.join(outputDirectory, "robots.txt"), renderRobots()),
-        writeFile(path.join(outputDirectory, "sitemap.xml"), createSitemap(eventRecords.map(({ feature }) => feature.id)))
+        writeFile(path.join(outputDirectory, "sitemap.xml"), createSitemap(eventRecords.map(({ feature }) => feature.id), listPages.map(({ metadata }) => metadata.canonicalUrl)))
       ]);
     }
   };
