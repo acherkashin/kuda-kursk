@@ -10,7 +10,9 @@ address: "Курск, улица Дзержинского, 60"
 coordinates: [36.181579,51.725491]
 announcement: "https://welcomekursk.ru/events/38051/meropriyatiya-v-art-studii-ermitazh"
 locationSource: "https://www.openstreetmap.org/?mlat=51.725491&mlon=36.181579#map=19/51.725491/36.181579"
-coverReference: "https://welcomekursk.ru/events/38051/meropriyatiya-v-art-studii-ermitazh"
+coverSource: "https://vk.ru/wall-221510341_1570"
+image: "/place-images/event-yolochnaya-igrushka-ermitazh-2026-12-19-image-master-klass-elochnaya-igrushka-1b6a58336f.webp"
+mapThumbnail: "/place-map-thumbnails/event-yolochnaya-igrushka-ermitazh-2026-12-19-map-thumbnail-master-klass-elochnaya-igrushka-1b6a58336f.webp"
 ---
 
 В «Эрмитаже» сделаете ёлочное украшение своими руками.
