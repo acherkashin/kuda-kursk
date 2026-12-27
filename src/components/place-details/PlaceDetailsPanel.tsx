@@ -7,6 +7,7 @@ import { buildFeedbackUrl } from "../../domain/feedbackLinks";
 import { buildPlaceDetails } from "../../domain/placeDetails";
 import type { PlaceFeature } from "../../domain/places";
 import { buildRouteLinks, type RouteLink } from "../../domain/routeLinks";
+import { ButtonLink } from "../ui/ButtonLink";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { EventParticipationDetails } from "./EventParticipationDetails";
@@ -18,6 +19,8 @@ import { RouteActions } from "./RouteActions";
 type PlaceDetailsPanelProps = {
   place: PlaceFeature | null;
   onClose: () => void;
+  eventPageHref?: string | undefined;
+  focusOnOpen?: boolean;
   onRouteOpen: (provider: RouteLink["provider"]) => void;
   onExternalLinkOpen: (kind: string) => void;
   onBookingOpen?: (() => void) | undefined;
@@ -60,8 +63,13 @@ function PlaceFeedbackLink({ placeId, placeName }: { placeId: string | number; p
   );
 }
 
-export function PlaceDetailsPanel({ place, onClose, onRouteOpen, onExternalLinkOpen, onBookingOpen, onOpenMap }: PlaceDetailsPanelProps) {
+export function PlaceDetailsPanel({ place, onClose, eventPageHref, focusOnOpen = false, onRouteOpen, onExternalLinkOpen, onBookingOpen, onOpenMap }: PlaceDetailsPanelProps) {
   const reduceMotion = useReducedMotion();
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (focusOnOpen && place?.id !== undefined) panelRef.current?.focus({ preventScroll: true });
+  }, [focusOnOpen, place?.id]);
   const layout = usePanelLayout();
   const [coordinatesCopyStatus, setCoordinatesCopyStatus] = useState<CoordinatesCopyStatus>("idle");
   const copyStatusResetTimer = useRef<number | null>(null);
@@ -157,6 +165,11 @@ export function PlaceDetailsPanel({ place, onClose, onRouteOpen, onExternalLinkO
 
   return (
     <motion.aside
+      ref={panelRef}
+      tabIndex={focusOnOpen ? -1 : undefined}
+      onKeyDown={focusOnOpen ? (event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) onClose();
+      } : undefined}
       className="fixed top-4 right-4 bottom-4 z-4 w-[min(410px,calc(100vw-32px))] overflow-x-hidden overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-panel)] max-[700px]:inset-0 max-[700px]:h-dvh max-[700px]:w-full max-[700px]:rounded-none max-[700px]:border-0"
       data-testid="place-details-panel"
       data-layout={layout}
@@ -269,6 +282,7 @@ export function PlaceDetailsPanel({ place, onClose, onRouteOpen, onExternalLinkO
             <span>{`Открыть карту «${viewModel.mapLink.title}»`}</span>
           </Button>
         ) : null}
+        {eventPageHref ? <ButtonLink href={eventPageHref}>Страница мероприятия</ButtonLink> : null}
         <ExternalLinks links={viewModel.links} onOpen={onExternalLinkOpen} />
         <PlaceFeedbackLink placeId={viewModel.id} placeName={viewModel.name} />
       </div>

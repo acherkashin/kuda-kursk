@@ -24,7 +24,8 @@ export type AnalyticsEvent =
   | { name: "events_category_selected"; params: { category: EventCategorySlug | "all"; action: "selected" | "cleared" } }
   | { name: "events_interests_filter_changed"; params: { interest: EventInterestSlug | "all"; action: "selected" | "cleared" } }
   | { name: "event_location_opened"; params: { eventCount: number } }
-  | { name: "event_selected"; params: { eventId: string; source: "map" } }
+  | { name: "map_view_changed"; params: { section: "places" | "events"; view: "map" | "list" } }
+  | { name: "event_selected"; params: { eventId: string; source: "map" | "list" } }
   | { name: "event_page_opened"; params: { eventId: string; status: "upcoming" | "past" } }
   | { name: "event_announcement_opened"; params: { eventId: string } }
   | { name: "event_booking_opened"; params: { eventId: string } }

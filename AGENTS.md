@@ -84,5 +84,5 @@
 - Яндекс.Метрика подключается только после явного согласия пользователя.
 
 <!-- SPECKIT START -->
-Текущий план функции: specs/002-events-map/plan.md
+Текущий план функции: specs/003-map-list-views/plan.md
 <!-- SPECKIT END -->

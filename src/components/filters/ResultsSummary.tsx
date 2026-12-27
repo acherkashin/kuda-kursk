@@ -3,6 +3,8 @@ type ResultsSummaryProps = {
   total: number;
   isFiltered: boolean;
   isEventsMap?: boolean;
+  isList?: boolean;
+  emptyCategory?: boolean;
   hasDateFilter?: boolean;
   hasOtherFilters?: boolean;
   onDateReset?: () => void;
@@ -23,10 +25,11 @@ function pluralizeCount(count: number, labels: readonly [string, string, string]
   return `${count} ${labels[2]}`;
 }
 
-export function ResultsSummary({ count, total, isFiltered, isEventsMap = false, hasDateFilter = false, hasOtherFilters = false, onDateReset }: ResultsSummaryProps) {
+export function ResultsSummary({ count, total, isFiltered, isEventsMap = false, isList = false, emptyCategory = false, hasDateFilter = false, hasOtherFilters = false, onDateReset }: ResultsSummaryProps) {
   const label = pluralizeCount(count, isEventsMap ? ["мероприятие", "мероприятия", "мероприятий"] : ["место", "места", "мест"]);
   const noUpcomingEvents = isEventsMap && total === 0;
-  const countText = isFiltered ? `${label} из ${total}` : `${label} на карте`;
+  const emptyLabel = isEventsMap ? "В категории пока нет предстоящих мероприятий" : "В категории пока нет мест";
+  const countText = isFiltered ? `${label} из ${total}` : isList ? label : `${label} на карте`;
 
   return (
     <div
@@ -34,8 +37,8 @@ export function ResultsSummary({ count, total, isFiltered, isEventsMap = false, 
       data-testid="results-summary"
     >
       <span className={`h-2 w-2 rounded-full ${isFiltered ? "bg-[var(--color-accent)]" : "bg-[var(--color-text)]"}`} aria-hidden="true" />
-      <span className="whitespace-nowrap">{noUpcomingEvents && !hasDateFilter ? "Предстоящих мероприятий пока нет" : countText}</span>
-      {count === 0 && (!noUpcomingEvents || hasDateFilter) ? (
+      <span className="whitespace-nowrap">{emptyCategory ? emptyLabel : noUpcomingEvents && !hasDateFilter ? "Предстоящих мероприятий пока нет" : countText}</span>
+      {count === 0 && !emptyCategory && (!noUpcomingEvents || hasDateFilter) ? (
         <div className="basis-full px-4 font-bold text-[var(--color-text)]" data-testid="empty-results">
           {hasDateFilter ? (hasOtherFilters ? "На эту дату с выбранными фильтрами событий не найдено" : "На эту дату событий не найдено") : "Ничего не нашлось"}
           {hasDateFilter && onDateReset ? <button type="button" className="ml-2 underline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]" onClick={onDateReset}>Сбросить дату</button> : null}

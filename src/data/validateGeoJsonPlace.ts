@@ -1,5 +1,5 @@
 import { validateEventDates, validateEventInterests, validateEventParticipation, validateEventVenue } from "../domain/events";
-import type { BalloonContent, Coordinates, PlaceFeature } from "../domain/places";
+import { filterVisiblePlaces, type BalloonContent, type Coordinates, type PlaceFeature } from "../domain/places";
 import { isPlaceCategorySlug, type PlaceCategorySlug } from "../domain/placeCategories";
 
 type JsonObject = Record<string, unknown>;
@@ -142,4 +142,18 @@ export function validateGeoJsonPlace(value: unknown): PlaceFeature {
   };
 
   return place;
+}
+
+export function parseMapPlaces(raw: unknown): PlaceFeature[] {
+  if (
+    typeof raw !== "object" ||
+    raw === null ||
+    Array.isArray(raw) ||
+    (raw as { type?: unknown }).type !== "FeatureCollection" ||
+    !Array.isArray((raw as { features?: unknown }).features)
+  ) {
+    throw new Error("Map data must contain a GeoJSON FeatureCollection");
+  }
+
+  return filterVisiblePlaces((raw as { features: unknown[] }).features.map(validateGeoJsonPlace));
 }
