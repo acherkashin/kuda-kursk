@@ -1,9 +1,11 @@
 import type { LucideIcon } from "lucide-react";
-import { matchPath, NavLink, useLocation } from "react-router";
+import { Link, matchPath, useLocation } from "react-router";
+
+type SegmentedNavItem = { label: string; to: string; icon: LucideIcon; active?: boolean };
 
 type SegmentedNavProps = {
   label: string;
-  items: readonly { label: string; to: string; icon: LucideIcon }[];
+  items: readonly SegmentedNavItem[];
   onNavigate?: ((to: string) => void) | undefined;
 };
 
@@ -15,11 +17,11 @@ export function SegmentedNav({ items, label, onNavigate }: SegmentedNavProps) {
       aria-label={label}
       className="flex min-w-0 gap-0.5 rounded-xl bg-[var(--color-surface-lower)] p-0.5 @max-[480px]:justify-center max-[701px]:justify-center"
     >
-      {items.map(({ icon: Icon, label: itemLabel, to }) => (
-        <NavLink
+      {items.map(({ icon: Icon, label: itemLabel, to, active = Boolean(matchPath(to, pathname)) }) => (
+        <Link
           key={to}
-          to={matchPath(to, pathname) ? { pathname, search, hash } : to}
-          end
+          to={active ? { pathname, search, hash } : to}
+          aria-current={active ? "page" : undefined}
           onClick={(event) => {
             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
               return;
@@ -31,7 +33,7 @@ export function SegmentedNav({ items, label, onNavigate }: SegmentedNavProps) {
         >
           <Icon aria-hidden="true" size={16} className="@max-[600px]:hidden max-[701px]:hidden" />
           {itemLabel}
-        </NavLink>
+        </Link>
       ))}
     </nav>
   );

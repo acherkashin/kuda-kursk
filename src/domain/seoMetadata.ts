@@ -1,3 +1,4 @@
+import { catalogListHeading, catalogPath, type ListMapSlug } from "./catalogList";
 import { EVENTS_MAP_SLUG, getMapPageTitle, mainMap, type PublicMapConfig } from "./mapCatalog";
 
 export const SITE_ORIGIN = "https://kudakursk.ru";
@@ -8,6 +9,7 @@ export type SeoMetadata = {
   canonicalUrl: string;
   imageUrl: string;
   largeImage?: boolean;
+  noIndex?: boolean;
 };
 
 type SeoMetaTag = {
@@ -32,10 +34,24 @@ export function createMapSeoMetadata(map: PublicMapConfig): SeoMetadata {
   };
 }
 
+export function createListSeoMetadata(map: PublicMapConfig, slug: ListMapSlug, category?: { slug: string; label: string }): SeoMetadata {
+  const events = map.slug === EVENTS_MAP_SLUG;
+  const label = category?.label.replace(/^\p{Extended_Pictographic}\s+/u, "");
+  const title = catalogListHeading(slug, category);
+  return {
+    ...createMapSeoMetadata(map),
+    title: `${title} — Куда в Курске`,
+    description: events
+      ? `Предстоящие мероприятия Курска и области${label ? ` в категории «${label}»` : ""}. Даты, площадки и подробности событий.`
+      : `Список интересных мест Курска${label ? ` в категории «${label}»` : ""}. Адреса и идеи для прогулок и отдыха.`,
+    canonicalUrl: new URL(catalogPath(slug, "list", category?.slug), SITE_ORIGIN).href
+  };
+}
+
 export function getSeoMetaTags(metadata: SeoMetadata): SeoMetaTag[] {
   return [
     { attribute: "name", key: "description", content: metadata.description },
-    { attribute: "name", key: "robots", content: "index, follow" },
+    { attribute: "name", key: "robots", content: metadata.noIndex ? "noindex, follow" : "index, follow" },
     { attribute: "property", key: "og:site_name", content: mainMap.title },
     { attribute: "property", key: "og:type", content: "website" },
     { attribute: "property", key: "og:locale", content: "ru_RU" },

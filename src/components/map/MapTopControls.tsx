@@ -1,5 +1,6 @@
 import { type Ref, useCallback, useEffect, useId, useRef, useState } from "react";
 import { CalendarDaysIcon, InfoIcon, MapPinIcon, SearchIcon } from "lucide-react";
+import { catalogPath } from "../../domain/catalogList";
 import { EVENTS_MAP_SLUG } from "../../domain/mapCatalog";
 import { IconButton } from "../ui/IconButton";
 import { SegmentedNav } from "../ui/SegmentedNav";
@@ -27,6 +28,7 @@ type MapTopControlsProps = {
   isEventsMap?: boolean | undefined;
   showMapNavigation?: boolean;
   onMapNavigate?: (to: string) => void;
+  isList?: boolean;
   onAboutOpen: () => void;
   isAboutOpen?: boolean;
   categories: readonly CategoryFilterItem[];
@@ -162,6 +164,7 @@ export function MapTopControls({
   categories,
   isAboutOpen = false,
   isEventsMap = false,
+  isList = false,
   logo,
   onAboutOpen,
   onBackToMain,
@@ -214,14 +217,19 @@ export function MapTopControls({
   };
 
   const containerClass = showMapNavigation ? "@container w-[900px]" : "w-fit";
+  const navigationItems = isList ? mapNavigationItems.map((item, index) => ({
+    ...item,
+    to: catalogPath(index === 0 ? "main" : EVENTS_MAP_SLUG, "list"),
+    active: index === Number(isEventsMap)
+  })) : mapNavigationItems;
 
   return (
-    <div className={`map-top-ui fixed top-[max(16px,env(safe-area-inset-top))] left-[max(16px,env(safe-area-inset-left))] z-3 max-w-[min(980px,calc(100vw-476px))] has-[[aria-haspopup=dialog][aria-expanded=true]]:z-6 max-[1120px]:max-w-[calc(100vw-32px)] max-[701px]:top-[max(12px,env(safe-area-inset-top))] max-[701px]:right-[max(12px,env(safe-area-inset-right))] max-[701px]:left-[max(12px,env(safe-area-inset-left))] max-[701px]:w-auto max-[701px]:max-w-none ${containerClass}`}>
+    <div className={isList ? "@container relative z-3 mx-auto w-full max-w-[932px] shrink-0 px-4 pt-[max(12px,env(safe-area-inset-top))]" : `map-top-ui fixed top-[max(16px,env(safe-area-inset-top))] left-[max(16px,env(safe-area-inset-left))] z-3 max-w-[min(980px,calc(100vw-476px))] has-[[aria-haspopup=dialog][aria-expanded=true]]:z-6 max-[1120px]:max-w-[calc(100vw-32px)] max-[701px]:top-[max(12px,env(safe-area-inset-top))] max-[701px]:right-[max(12px,env(safe-area-inset-right))] max-[701px]:left-[max(12px,env(safe-area-inset-left))] max-[701px]:w-auto max-[701px]:max-w-none ${containerClass}`}>
       <div className="min-w-0 max-w-full">
         {showMapNavigation ? (
           <header className="grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-2 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-rest)] @max-[480px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[701px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[701px]:gap-1 max-[701px]:p-1">
             <MapLogo logoSrc={logo} title={title} subtitle={subtitle} variant="header" />
-            <SegmentedNav label="Разделы карты" items={mapNavigationItems} onNavigate={onMapNavigate} />
+            <SegmentedNav label="Разделы карты" items={navigationItems} onNavigate={onMapNavigate} />
             <BrandActions
               isAboutOpen={isAboutOpen}
               onAboutOpen={onAboutOpen}
