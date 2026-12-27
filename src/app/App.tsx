@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CatalogBottomControls } from "../components/catalog/CatalogBottomControls";
 import { CatalogViewLink } from "../components/catalog/CatalogViewLink";
 import { CatalogList } from "../components/catalog/CatalogList";
@@ -97,6 +97,14 @@ export function App() {
   const showMapNavigation = listMapSlug !== undefined;
   const currentLoad = mapLoad && mapLoad.slug === currentMap?.slug ? mapLoad : null;
   const loadState = currentLoad ? "error" in currentLoad ? "error" : "ready" : "loading";
+  useLayoutEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!isList || loadState !== "loading" ||
+        params.has("date") || params.has(PLACE_CATEGORY_SEARCH_PARAM) || params.has(EVENT_INTERESTS_SEARCH_PARAM)) {
+      document.getElementById("catalog-preview")?.remove();
+    }
+  }, [isList, loadState, location.search]);
+
   const places = currentLoad && "places" in currentLoad ? currentLoad.places : EMPTY_PLACES;
   const { upcoming: basePlaces, today } = useUpcomingEvents(places, isEventsMap);
   const dateParam = searchParams.get("date");
