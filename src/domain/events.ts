@@ -4,6 +4,9 @@ export type EventDate = {
   endDate?: string;
 };
 
+export type EventDateRange = { start: string; end: string };
+export const EVENT_DATE_SEARCH_PARAM = "date";
+
 export type EventBooking = {
   label: string;
   url?: string;
@@ -184,8 +187,29 @@ export function eventStartDateTime({ date, time }: EventDate): string {
   return time ? `${date}T${time}:00+03:00` : date;
 }
 
-export function occursOnEventDate(dates: readonly EventDate[], selectedDate: string): boolean {
-  return dates.some(({ date, endDate }) => date <= selectedDate && (endDate ?? date) >= selectedDate);
+export function parseEventDateRange(value: string | null, today: string): EventDateRange | null {
+  if (!value) return null;
+
+  const [start, end = start, ...extra] = value.split("..");
+  if (extra.length || !isEventDate(start) || !isEventDate(end) || start > end || end < today) return null;
+  return { start: start < today ? today : start, end };
+}
+
+export function formatEventDateRangeParam(range: EventDateRange | null): string | null {
+  if (!range) return null;
+  return range.start === range.end ? range.start : `${range.start}..${range.end}`;
+}
+
+export function occursInEventDateRange(dates: readonly EventDate[], { start, end }: EventDateRange): boolean {
+  return dates.some(({ date, endDate }) => date <= end && (endDate ?? date) >= start);
+}
+
+export function firstEventDateFrom(dates: readonly EventDate[], from: string): string | undefined {
+  return dates.reduce<string | undefined>((nearest, { date, endDate }) => {
+    if ((endDate ?? date) < from) return nearest;
+    const candidate = date < from ? from : date;
+    return !nearest || candidate < nearest ? candidate : nearest;
+  }, undefined);
 }
 
 export function formatEventDate(date: string, month: "short" | "long" = "long"): string {

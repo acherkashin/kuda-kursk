@@ -1,4 +1,4 @@
-import { getMoscowDate, type EventDate } from "./events";
+import { firstEventDateFrom, getMoscowDate, type EventDate, type EventDateRange } from "./events";
 import type { PlaceFeature } from "./places";
 import { normalizeSearchText } from "./search";
 
@@ -46,7 +46,12 @@ export function groupEventMarkers(places: PlaceFeature[], today = getMoscowDate(
   }));
 }
 
-export function eventMarkerLabel(group: PlaceFeature[], today = getMoscowDate()): string {
+export function eventMarkerLabel(group: PlaceFeature[], today = getMoscowDate(), range?: EventDateRange): string {
+  if (range) {
+    const date = firstEventDateFrom(group.flatMap((place) => place.properties.event?.dates ?? []), range.start);
+    return date && date <= range.end ? formatBadgeDate(date) : "";
+  }
+
   const sessions = group.flatMap((place) => upcomingSessions(place, today));
   const next = sessions.sort((a, b) => (a.date < today ? today : a.date).localeCompare(b.date < today ? today : b.date) || (a.time ?? "").localeCompare(b.time ?? ""))[0];
   if (!next) return "";

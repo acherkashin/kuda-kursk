@@ -20,7 +20,7 @@ export type AnalyticsEvent =
   | { name: "community_map_opened"; params: { slug: string; placeCount: number; linkOnlyCount: number } }
   | { name: "map_mode_places_selected" | "map_mode_events_selected" | "event_marker_selected"; params?: never }
   | { name: "events_map_opened"; params: { eventCount: number } }
-  | { name: "events_date_filter_changed"; params: { action: "selected" | "cleared" } }
+  | { name: "events_date_filter_changed"; params: { action: "selected"; mode: "day" | "range" } | { action: "cleared" } }
   | { name: "events_category_selected"; params: { category: EventCategorySlug | "all"; action: "selected" | "cleared" } }
   | { name: "events_interests_filter_changed"; params: { interest: EventInterestSlug | "all"; action: "selected" | "cleared" } }
   | { name: "event_location_opened"; params: { eventCount: number } }

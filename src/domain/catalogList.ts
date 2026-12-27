@@ -1,5 +1,5 @@
 import { EVENT_INTERESTS_SEARCH_PARAM, parseEventCategoriesParam, parseEventInterestsParam } from "./eventFilters";
-import { eventCategories, eventInterests, formatEventDate, isEventInterestSlug } from "./events";
+import { eventCategories, eventInterests, firstEventDateFrom, formatEventDate, isEventInterestSlug } from "./events";
 import { EVENTS_MAP_SLUG, mainMap } from "./mapCatalog";
 import { parsePlaceCategory, placeCategories, PLACE_CATEGORY_SEARCH_PARAM } from "./placeCategories";
 import { getPlaceName, type PlaceFeature } from "./places";
@@ -52,11 +52,7 @@ export function catalogTarget(slug: ListMapSlug, view: CatalogView, filters: URL
 }
 
 export function nextListEventDate(place: PlaceFeature, from: string) {
-  return place.properties.event?.dates.reduce<string | undefined>((nearest, { date, endDate }) => {
-    if ((endDate ?? date) < from) return nearest;
-    const candidate = date < from ? from : date;
-    return !nearest || candidate < nearest ? candidate : nearest;
-  }, undefined);
+  return firstEventDateFrom(place.properties.event?.dates ?? [], from);
 }
 
 const russianNameOrder = new Intl.Collator("ru", { sensitivity: "base" });

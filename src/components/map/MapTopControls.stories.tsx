@@ -109,7 +109,7 @@ export const MobileEventsMapInterestsSelected: Story = {
 
 export const MobileEventCategoriesOpen: Story = {
   ...MobileEventsMap,
-  args: { ...EventsMap.args, selectedDate: "2026-12-19" },
+  args: { ...EventsMap.args, selectedDateRange: { start: "2026-12-19", end: "2026-12-19" } },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /Категории мероприятий/ }));
   }

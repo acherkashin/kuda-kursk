@@ -18,9 +18,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
-export const Selected: Story = { args: { value: "2026-12-19" } };
+export const Selected: Story = { args: { value: { start: "2026-12-19", end: "2026-12-19" } } };
 export const Mobile: Story = {
-  args: { isMobile: true, value: "2026-12-19" },
+  args: { isMobile: true, value: { start: "2026-12-19", end: "2026-12-22" } },
   globals: { viewport: { value: "mobile1", isRotated: false } },
   parameters: { layout: "padded" }
 };
@@ -28,6 +28,13 @@ export const CalendarOpen: Story = { play: async ({ canvas, userEvent }) => { aw
 export const MobileCalendarWithSelection: Story = {
   ...Mobile,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /19 дек/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /диапазон дат/i }));
+  }
+};
+export const CalendarWithRangeDraft: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^Дата$/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /^19 декабря/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /^22 декабря/ }));
   }
 };

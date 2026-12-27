@@ -86,8 +86,11 @@ test("карта афиши и список сохраняют дату и по�
   await filters.getByRole("button", { name: "Культура", exact: true }).click();
 
   await page.getByRole("button", { name: "Дата", exact: true }).click();
-  await page.getByRole("dialog", { name: "Выбор даты мероприятия" })
-    .getByRole("button", { name: /^11 марта 2031/ }).click();
+  const dateDialog = page.getByRole("dialog", { name: "Выбор даты мероприятия" });
+  await dateDialog.getByRole("button", { name: /^11 марта 2031/ }).click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has("date"));
+  await dateDialog.getByRole("button", { name: "Применить" }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("date") === eventDate);
   await fillSearchBox(page, "выставка");
   await expect(page.getByTestId("results-summary")).toContainText("1 мероприятие");
 
