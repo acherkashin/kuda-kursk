@@ -7,7 +7,6 @@ import { buildFeedbackUrl } from "../../domain/feedbackLinks";
 import { buildPlaceDetails } from "../../domain/placeDetails";
 import type { PlaceFeature } from "../../domain/places";
 import { buildRouteLinks, type RouteLink } from "../../domain/routeLinks";
-import { ButtonLink } from "../ui/ButtonLink";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { EventParticipationDetails } from "./EventParticipationDetails";
@@ -19,7 +18,6 @@ import { RouteActions } from "./RouteActions";
 type PlaceDetailsPanelProps = {
   place: PlaceFeature | null;
   onClose: () => void;
-  eventPageHref?: string | undefined;
   focusOnOpen?: boolean;
   onRouteOpen: (provider: RouteLink["provider"]) => void;
   onExternalLinkOpen: (kind: string) => void;
@@ -63,7 +61,7 @@ function PlaceFeedbackLink({ placeId, placeName }: { placeId: string | number; p
   );
 }
 
-export function PlaceDetailsPanel({ place, onClose, eventPageHref, focusOnOpen = false, onRouteOpen, onExternalLinkOpen, onBookingOpen, onOpenMap }: PlaceDetailsPanelProps) {
+export function PlaceDetailsPanel({ place, onClose, focusOnOpen = false, onRouteOpen, onExternalLinkOpen, onBookingOpen, onOpenMap }: PlaceDetailsPanelProps) {
   const reduceMotion = useReducedMotion();
   const panelRef = useRef<HTMLElement>(null);
 
@@ -282,7 +280,6 @@ export function PlaceDetailsPanel({ place, onClose, eventPageHref, focusOnOpen =
             <span>{`Открыть карту «${viewModel.mapLink.title}»`}</span>
           </Button>
         ) : null}
-        {eventPageHref ? <ButtonLink href={eventPageHref}>Страница мероприятия</ButtonLink> : null}
         <ExternalLinks links={viewModel.links} onOpen={onExternalLinkOpen} />
         <PlaceFeedbackLink placeId={viewModel.id} placeName={viewModel.name} />
       </div>
