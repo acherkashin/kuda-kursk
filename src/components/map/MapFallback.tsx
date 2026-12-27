@@ -11,7 +11,7 @@ const messages: Record<MapFallbackProps["state"], string> = {
 export function MapFallback({ state }: MapFallbackProps) {
   return (
     <div
-      className="absolute right-[max(16px,env(safe-area-inset-right))] bottom-[max(16px,env(safe-area-inset-bottom))] z-2 max-w-[min(320px,calc(100vw-32px))] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-muted)] shadow-[var(--shadow-panel)]"
+      className="absolute top-1/2 left-1/2 z-2 w-max max-w-[min(320px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-muted)] shadow-[var(--shadow-panel)]"
       role="status"
     >
       {messages[state]}
