@@ -62,10 +62,12 @@ function createSitemap(eventIds: string[], listUrls: string[]): string {
   ]);
 }
 
-function withCatalogMarkup(template: string, markup: string) {
+function withCatalogMarkup(template: string, markup: string, isList = false) {
   const root = '<div id="root"></div>';
   if (!template.includes(root)) throw new Error("Index template does not contain its root");
-  return template.replace(root, () => `<div id="root">${markup}</div>`);
+  return template.replace(root, () => isList
+    ? `<div id="catalog-preview">${markup}</div>${root}`
+    : `<div id="root">${markup}</div>`);
 }
 
 function mapListLink(slug: string, base: string) {
@@ -148,7 +150,7 @@ export function generateSeoArtifacts(): Plugin {
             }
             response.setHeader("Content-Type", "text/html; charset=utf-8");
             response.setHeader("Cache-Control", "no-cache");
-            const html = withCatalogMarkup(replaceSeoBlock(template, page.metadata), page.markup);
+            const html = withCatalogMarkup(replaceSeoBlock(template, page.metadata), page.markup, true);
             response.end(await server.transformIndexHtml(pathname, html));
           };
           void serveListPage().catch(next);
@@ -212,7 +214,7 @@ export function generateSeoArtifacts(): Plugin {
       await Promise.all(listPages.map(async ({ pathname, metadata, markup }) => {
         const directory = path.join(outputDirectory, pathname);
         await mkdir(directory, { recursive: true });
-        await writeFile(path.join(directory, "index.html"), withCatalogMarkup(replaceSeoBlock(indexHtml, metadata), markup));
+        await writeFile(path.join(directory, "index.html"), withCatalogMarkup(replaceSeoBlock(indexHtml, metadata), markup, true));
       }));
 
       await Promise.all([
