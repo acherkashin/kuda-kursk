@@ -138,6 +138,27 @@ test("карта афиши и список сохраняют дату и по�
   await expect(page.getByTestId("results-summary")).toContainText("2 мероприятия");
 });
 
+test("список показывает полный период пересекающегося мероприятия и даты отдельных сеансов в фильтре", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2031-03-10T09:00:00+03:00"));
+  const exhibition = eventFixture("exhibition", "Выставка", "culture", "2031-03-09");
+  exhibition.properties.event!.dates = [{ date: "2031-03-09", endDate: "2031-03-15" }];
+  const sessions = eventFixture("sessions", "Сеансы", "culture", "2031-03-11");
+  sessions.properties.event!.dates = [{ date: "2031-03-11" }, { date: "2031-03-13" }, { date: "2031-03-16" }];
+  const single = eventFixture("single", "Концерт", "culture", "2031-03-12");
+  await page.route((url) => url.pathname === appPath("/data/events-map.json"), (route) => route.fulfill({ json: {
+    type: "FeatureCollection", features: [exhibition, sessions, single]
+  } }));
+  await page.goto(appPath("/maps/events/list/?date=2031-03-11..2031-03-14"));
+  const list = page.getByRole("region", { name: "Афиша Курска" });
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+  await expect(list.getByRole("link", { name: "Выставка" })).toHaveAccessibleDescription(/9–15 мар\. 2031/);
+  await expect(list.getByRole("link", { name: "Сеансы" })).toHaveAccessibleDescription(/11 мар\. 2031.*13 мар\. 2031/);
+  await expect(list.getByRole("link", { name: "Сеансы" })).not.toHaveAccessibleDescription(/16 мар/);
+  await expect(list.getByRole("link", { name: "Концерт" })).toHaveAccessibleDescription(/^12 мар\. 2031/);
+  await page.goto(appPath("/maps/events/list/"));
+  await expect(list.getByRole("link", { name: "Выставка" })).toHaveAccessibleDescription(/9–15 мар\. 2031/);
+});
+
 test.describe("страницы списков без JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 

@@ -36,10 +36,10 @@ export function CatalogListContent({ title, entries, state, summary, emptyCatego
           <>
             {entries.length ? (
               <ul className="divide-y divide-[var(--color-line)] overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)]">
-                {entries.map(({ place, date }) => {
+                {entries.map(({ place, dateLabel }) => {
                   const name = getPlaceName(place);
                   const { image, mapThumbnail } = place.properties.balloonContent;
-                  const subtitle = catalogListSubtitle(place, date);
+                  const subtitle = catalogListSubtitle(place, dateLabel);
                   const subtitleId = subtitle ? `${headingId}-${encodeURIComponent(getPlaceId(place))}-subtitle` : undefined;
                   return (
                     <li key={getPlaceId(place)}>

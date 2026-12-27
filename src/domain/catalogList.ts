@@ -1,5 +1,5 @@
 import { EVENT_INTERESTS_SEARCH_PARAM, parseEventCategoriesParam, parseEventInterestsParam } from "./eventFilters";
-import { eventCategories, eventInterests, firstEventDateFrom, formatEventDate, isEventInterestSlug } from "./events";
+import { eventCategories, eventInterests, firstEventDateFrom, formatEventDate, isEventInterestSlug, type EventDate } from "./events";
 import { EVENTS_MAP_SLUG, mainMap } from "./mapCatalog";
 import { parsePlaceCategory, placeCategories, PLACE_CATEGORY_SEARCH_PARAM } from "./placeCategories";
 import { getPlaceName, type PlaceFeature } from "./places";
@@ -57,19 +57,32 @@ export function nextListEventDate(place: PlaceFeature, from: string) {
 
 const russianNameOrder = new Intl.Collator("ru", { sensitivity: "base" });
 
-export function catalogListEntries(places: PlaceFeature[], slug: ListMapSlug, from: string) {
-  return places.map((place) => ({
-    place,
-    date: slug === EVENTS_MAP_SLUG ? nextListEventDate(place, from) : undefined
-  })).sort((first, second) =>
+const eventPeriodFormatter = new Intl.DateTimeFormat("ru-RU", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Moscow"
+});
+
+function formatListEventPeriod({ date, endDate }: EventDate): string {
+  return endDate ? eventPeriodFormatter.formatRange(
+    new Date(`${date}T00:00:00+03:00`), new Date(`${endDate}T00:00:00+03:00`)
+  ) : formatEventDate(date, "short");
+}
+
+export function catalogListEntries(places: PlaceFeature[], slug: ListMapSlug, from: string, rangeEnd?: string) {
+  return places.map((place) => {
+    const date = slug === EVENTS_MAP_SLUG ? nextListEventDate(place, from) : undefined;
+    const periods = date ? (place.properties.event?.dates ?? []).filter(({ date: start, endDate }) =>
+      start <= (rangeEnd ?? date) && (endDate ?? start) >= from
+    ).map(formatListEventPeriod) : [];
+    return { place, date, dateLabel: periods.length ? [...new Set(periods)].join(", ") : undefined };
+  }).sort((first, second) =>
     (first.date ?? "").localeCompare(second.date ?? "") ||
     russianNameOrder.compare(getPlaceName(first.place), getPlaceName(second.place))
   );
 }
 
-export function catalogListSubtitle(place: PlaceFeature, date?: string) {
+export function catalogListSubtitle(place: PlaceFeature, dateLabel?: string) {
   return [
-    date ? formatEventDate(date, "short") : null,
+    dateLabel,
     place.properties.event?.venue || place.properties.balloonContent.address
   ].filter(Boolean).join(" · ");
 }

@@ -146,7 +146,7 @@ export function App() {
   const mapZoom = parseMapZoom(searchParams.get(MAP_ZOOM_SEARCH_PARAM)) ?? undefined;
   const visiblePlaces = useMemo(() => searchPlaces(categoryPlaces, query), [categoryPlaces, query]);
   const listEntries = useMemo(
-    () => isList && listMapSlug ? catalogListEntries(visiblePlaces, listMapSlug, selectedDateRange?.start ?? today) : [],
+    () => isList && listMapSlug ? catalogListEntries(visiblePlaces, listMapSlug, selectedDateRange?.start ?? today, selectedDateRange?.end) : [],
     [isList, listMapSlug, selectedDateRange, today, visiblePlaces]
   );
   const eventGroups = useMemo(() => !isList && isEventsMap ? groupEventMarkers(visiblePlaces) : [], [isEventsMap, isList, visiblePlaces]);

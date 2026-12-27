@@ -25,7 +25,7 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     title: "Интересные места Курска",
-    entries: [{ place, date: undefined }],
+    entries: [{ place, date: undefined, dateLabel: undefined }],
     state: "ready",
     summary: <ResultsSummary count={1} total={1} isFiltered={false} isList />,
     detailsOpen: false,
