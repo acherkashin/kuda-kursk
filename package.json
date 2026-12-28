@@ -21,6 +21,7 @@
     "events:report": "node tools/eventWorkflowReport.mjs",
     "test:unit": "vitest run",
     "test:telegram": "node --test tests/unit/fetchTelegramPosts.test.mjs",
+    "test:events-workflow": "node --test tests/unit/eventWorkflowReport.test.mjs tests/unit/eventPostInbox.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

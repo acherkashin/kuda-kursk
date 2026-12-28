@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { access, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { getMoscowDate, hasUpcomingEventDate, isEventDate, validateEventDates } from "../src/domain/events.ts";
 import { readEventRecords } from "./eventContent.ts";
 
@@ -31,6 +32,108 @@ async function readOptional(path) {
 
 function normalizeUrl(value) {
   return value.replace(/\/$/, "");
+}
+
+export function canonicalPostUrl(value, platform) {
+  if (typeof value !== "string" || !URL.canParse(value) || !platforms.includes(platform)) return null;
+  const url = new URL(value);
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const host = url.hostname.toLowerCase().replace(/^(?:www|m)\./, "");
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname).replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+  if (platform === "telegram" && ["t.me", "telegram.me"].includes(host)) {
+    return `telegram:${pathname.toLowerCase()}`;
+  }
+  if (platform === "vk" && ["vk.com", "vk.ru"].includes(host)) {
+    const wall = /\/(wall|clip|video)(-?\d+_\d+)$/.exec(pathname);
+    return wall ? `vk:${wall[1]}:${wall[2]}` : `vk:${pathname.toLowerCase()}`;
+  }
+  return `${platform}:${host}${pathname}`;
+}
+
+async function exportedPostFiles(run) {
+  const files = [];
+  async function visit(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    if (basename(directory) === "posts") {
+      for (const entry of entries.filter((item) => item.isFile() && item.name.endsWith(".md"))) {
+        const path = join(directory, entry.name);
+        const relative = path.slice(run.length + 1);
+        const parts = relative.split(sep);
+        const index = parts.lastIndexOf("posts");
+        const platform = parts[index - 1];
+        const markdown = await readFile(path, "utf8");
+        const url = readFields(markdown, "Пост")[0];
+        files.push({ path: relative, platform, url, key: canonicalPostUrl(url, platform) });
+      }
+      return;
+    }
+    for (const entry of entries.filter((item) => item.isDirectory() && !item.isSymbolicLink())) {
+      await visit(join(directory, entry.name));
+    }
+  }
+  await visit(run);
+  return files;
+}
+
+async function externalExportDirectories(run) {
+  const inboxEntries = await readdir(inboxRoot, { withFileTypes: true });
+  async function hasPosts(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    if (entries.some((entry) => entry.isDirectory() && entry.name === "posts")) return true;
+    for (const entry of entries.filter((item) => item.isDirectory() && !item.isSymbolicLink())) {
+      if (await hasPosts(join(directory, entry.name))) return true;
+    }
+    return false;
+  }
+  const activeRunName = basename(run);
+  const outside = [];
+  for (const entry of inboxEntries.filter((item) => item.isDirectory() && !item.isSymbolicLink())) {
+    if (entry.name === activeRunName || /^run-[a-z\d]{6}$/i.test(entry.name) || entry.name === "diagnostics") continue;
+    const directory = join(inboxRoot, entry.name);
+    if (await hasPosts(directory)) outside.push(relative(inboxRoot, directory).split(sep).join("/"));
+  }
+  return outside;
+}
+
+export function compareWorkflowCoverage(data, exported, externalExports = []) {
+  const workflowPosts = data.sources.flatMap((source) => source.posts.map((post) => ({
+    id: post.id,
+    url: post.url,
+    platform: source.platform,
+    key: canonicalPostUrl(post.url, source.platform),
+  })));
+  const workflowCounts = new Map();
+  for (const post of workflowPosts) workflowCounts.set(post.key, (workflowCounts.get(post.key) ?? 0) + 1);
+  const workflowKeys = new Set(workflowCounts.keys());
+  const exportKeys = new Set(exported.map((post) => post.key).filter(Boolean));
+  const missingFromWorkflow = exported.filter((post) => post.key && !workflowKeys.has(post.key))
+    .map(({ platform, url, path }) => ({ platform, url, path }));
+  const missingFromExports = workflowPosts.filter((post) => post.key && !exportKeys.has(post.key));
+  const invalidWorkflowPosts = workflowPosts.filter((post) => !post.key)
+    .map(({ id, platform, url }) => ({ id, platform, url }));
+  const invalidExports = exported.filter((post) => !post.key)
+    .map(({ platform, url, path }) => ({ platform, url, path }));
+  const duplicateWorkflowUrls = [...workflowCounts].filter(([, count]) => count > 1)
+    .map(([url, count]) => ({ url, count }));
+  return {
+    exportFiles: exported.length,
+    exportUnique: exportKeys.size,
+    workflowPosts: workflowPosts.length,
+    workflowUnique: workflowKeys.size,
+    missingFromWorkflow,
+    missingFromExports,
+    invalidWorkflowPosts,
+    invalidExports,
+    duplicateWorkflowUrls,
+    externalExports,
+    ok: missingFromWorkflow.length === 0 && missingFromExports.length === 0 && invalidWorkflowPosts.length === 0 &&
+      invalidExports.length === 0 && duplicateWorkflowUrls.length === 0 && externalExports.length === 0,
+  };
 }
 
 function readFields(markdown, label) {
@@ -207,6 +310,34 @@ async function renderWorkflow(run) {
   const path = run + ".workflow.html";
   const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
   validateWorkflow(data);
+  const posts = data.sources.flatMap((source) => source.posts);
+  const unreviewed = posts.filter((post) => post.evidence === "export" || !post.steps.length ||
+    post.kind === "unknown" || (post.kind === "mixed" && post.outcomes.includes("unknown")));
+  const repeatedSkips = repeatedSkipReasons(posts);
+  const coverage = compareWorkflowCoverage(data, await exportedPostFiles(run), await externalExportDirectories(run));
+  if (unreviewed.length || repeatedSkips.length || !coverage.ok) {
+    throw new Error("Рендер заблокирован: audit должен иметь пустые unreviewed/repeatedSkips и полное совпадение coverage.");
+  }
+  const summary = await readFile(run + ".summary.md", "utf8").catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+  if (summary === null) throw new Error("Рендер заблокирован: сначала сохраните итоговую сводку после успешного audit.");
+  validateSummary(summary, posts.filter((post) => post.kind === "needs" ||
+    (post.kind === "mixed" && post.outcomes.includes("needs"))).length);
+  const verifyForDate = await verifyMapCards(run, projectRoot, data.run.date, { report: false, setExitCode: false });
+  const today = getMoscowDate();
+  const verifyCurrent = today === data.run.date ? verifyForDate :
+    await verifyMapCards(run, projectRoot, today, { report: false, setExitCode: false });
+  if (!verifyForDate.ok || !verifyCurrent.ok) {
+    throw new Error("Рендер заблокирован: итоговая verify-проверка карточек не прошла.");
+  }
+  const check = spawnSync("pnpm", ["events:check"], { cwd: projectRoot, encoding: "utf8" });
+  if (check.status !== 0) {
+    if (check.stdout?.trim()) console.error(check.stdout.trim());
+    if (check.stderr?.trim()) console.error(check.stderr.trim());
+    throw new Error("Рендер заблокирован: pnpm events:check не прошёл.");
+  }
   const links = {};
   for (const [key, suffix] of Object.entries({ summary: ".summary.md", archive: ".posts.zip" })) {
     const artifact = run + suffix;
@@ -247,6 +378,19 @@ function repeatedSkipReasons(posts) {
     .map(([reason, matching]) => ({ reason, count: matching.length, posts: matching.map(({ id }) => id) }));
 }
 
+function validateSummary(summary, unresolvedCount) {
+  const headings = [...summary.matchAll(/^## (.+)$/gm)];
+  const current = ["Сохранено в афише", "Требует ручного решения", "Пропуски", "Сбои"];
+  const legacy = ["Сохранено в афише", "Требует ручного решения", "Пропуски и сбои"];
+  if (![current, legacy].some((expected) => headings.length === expected.length && expected.every((heading, index) => headings[index][1] === heading))) {
+    throw new Error("Сводка должна содержать секции в порядке: " + current.join(", ") + ".");
+  }
+  const manualSection = summary.slice(headings[1].index + headings[1][0].length, headings[2].index).trim();
+  if (Boolean(manualSection) !== Boolean(unresolvedCount)) {
+    throw new Error("Содержимое секции «Требует ручного решения» должно соответствовать массиву needs.");
+  }
+}
+
 async function auditWorkflow(run) {
   const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
   validateWorkflow(data);
@@ -255,11 +399,12 @@ async function auditWorkflow(run) {
   const unresolved = posts.filter((post) => hasResult(post, "needs"));
   const unreviewed = posts.filter((post) => post.evidence === "export" || !post.steps.length || hasResult(post, "unknown"));
   const repeatedSkips = repeatedSkipReasons(posts);
+  const coverage = compareWorkflowCoverage(data, await exportedPostFiles(run), await externalExportDirectories(run));
   const sourceErrors = data.sources.filter((source) => source.status === "error" || source.status === "partial");
   console.log(JSON.stringify({
     posts: posts.length,
     reviewedPosts: posts.length - unreviewed.length,
-    postsForSchedule: unreviewed.length || repeatedSkips.length ? null : posts.filter((post) => ["added", "updated", "restored"].some((kind) => hasResult(post, kind)) && post.cards.length).length,
+    postsForSchedule: unreviewed.length || repeatedSkips.length || !coverage.ok ? null : posts.filter((post) => ["added", "updated", "restored"].some((kind) => hasResult(post, kind)) && post.cards.length).length,
     cards: Object.keys(data.cards).length,
     platforms: Object.fromEntries(platforms.map((platform) => {
       const sources = data.sources.filter((source) => source.platform === platform);
@@ -270,29 +415,21 @@ async function auditWorkflow(run) {
     needs: unresolved.map(({ id, url, title }) => ({ id, url, title })),
     unreviewed: unreviewed.map(({ id, url }) => ({ id, url })),
     repeatedSkips,
+    coverage,
     sourceErrors: sourceErrors.map(({ url, status, error }) => ({ url, status, error })),
     platformNotes: data.run.platformNotes,
   }, null, 2));
-  if (unreviewed.length || repeatedSkips.length) process.exitCode = 1;
+  if (unreviewed.length || repeatedSkips.length || !coverage.ok) process.exitCode = 1;
 
   const summary = await readFile(run + ".summary.md", "utf8").catch((error) => {
     if (error.code !== "ENOENT") throw error;
     return null;
   });
   if (summary === null) return;
-  const headings = [...summary.matchAll(/^## (.+)$/gm)];
-  const current = ["Сохранено в афише", "Требует ручного решения", "Пропуски", "Сбои"];
-  const legacy = ["Сохранено в афише", "Требует ручного решения", "Пропуски и сбои"];
-  if (![current, legacy].some((expected) => headings.length === expected.length && expected.every((heading, index) => headings[index][1] === heading))) {
-    throw new Error("Сводка должна содержать секции в порядке: " + current.join(", ") + ".");
-  }
-  const manualSection = summary.slice(headings[1].index + headings[1][0].length, headings[2].index).trim();
-  if (Boolean(manualSection) !== Boolean(unresolved.length)) {
-    throw new Error("Содержимое секции «Требует ручного решения» должно соответствовать массиву needs.");
-  }
+  validateSummary(summary, unresolved.length);
 }
 
-async function verifyMapCards(run, targetRoot, today = getMoscowDate()) {
+async function verifyMapCards(run, targetRoot, today = getMoscowDate(), { report = true, setExitCode = true } = {}) {
   const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
   validateWorkflow(data);
   const records = await readEventRecords(targetRoot);
@@ -328,8 +465,11 @@ async function verifyMapCards(run, targetRoot, today = getMoscowDate()) {
     if (!hasUpcomingEventDate(event.dates, today)) expired.push(id);
   }
   const visible = cards.length - missing.length - expired.length;
-  console.log(JSON.stringify({ targetRoot, today, expected: cards.length, visible, missing, mismatched, mismatchFields, expired, withoutCover }, null, 2));
-  if (missing.length || mismatched.length || expired.length) process.exitCode = 1;
+  const result = { targetRoot, today, expected: cards.length, visible, missing, mismatched, mismatchFields, expired, withoutCover };
+  if (report) console.log(JSON.stringify(result, null, 2));
+  result.ok = missing.length === 0 && mismatched.length === 0 && expired.length === 0;
+  if (setExitCode && !result.ok) process.exitCode = 1;
+  return result;
 }
 
 function announcementKey(value) {
@@ -405,8 +545,10 @@ async function findDateLeads(run) {
   const leads = [];
   for (const post of data.sources.flatMap((source) => source.posts)) {
     if ((post.kind !== "unknown" && post.kind !== "skip") ||
-        !/^(?:telegram|vk)\/posts\/[\w.-]+_\d+\.md$/.test(post.path)) continue;
-    const markdown = await readFile(join(run, post.path), "utf8");
+        !/^(?:(?:[\w.-]+)\/)*(?:telegram|vk)\/posts\/[\w.-]+_\d+\.md$/.test(post.path)) continue;
+    const path = resolve(run, post.path);
+    if (!path.startsWith(run + sep)) throw new Error("Путь исходника поста выходит за папку запуска: " + post.id);
+    const markdown = await readFile(path, "utf8");
     const stamp = readFields(markdown.replace(publicationFence, ""), "Дата публикации")[0]?.split(" ")[0];
     if (!stamp || !Number.isFinite(Date.parse(stamp))) continue;
     const published = getMoscowDate(Date.parse(stamp));
@@ -418,7 +560,8 @@ async function findDateLeads(run) {
   console.log(JSON.stringify({ today, leads }, null, 2));
 }
 
-try {
+const entryPath = process.argv[1] && await import("node:fs/promises").then(({ realpath }) => realpath(process.argv[1])).catch(() => null);
+if (entryPath && import.meta.url === pathToFileURL(entryPath).href) try {
   const [command, arg, ...extra] = process.argv.slice(2);
   const run = arg && resolve(arg);
   const argumentCounts = { init: 0, render: 0, audit: 0, leads: 0, verify: 1, compare: 2 };

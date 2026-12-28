@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -20,7 +20,67 @@ export async function createEventInbox() {
   return mkdtemp(join(await checkedInboxRoot(), "run-"));
 }
 
-async function finishEventInbox(path) {
+async function sourceArtifacts(run) {
+  const files = [];
+  async function visit(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const hasPostsDirectory = entries.some((entry) => entry.isDirectory() && entry.name === "posts");
+    if (hasPostsDirectory && entries.some((entry) => entry.isFile() && entry.name === "summary.md")) {
+      files.push(join(directory, "summary.md"));
+    }
+    if (basename(directory) === "posts") {
+      for (const entry of entries.filter((item) => item.isFile() && item.name.endsWith(".md"))) {
+        files.push(join(directory, entry.name));
+      }
+      return;
+    }
+    for (const entry of entries.filter((item) => item.isDirectory() && !item.isSymbolicLink())) {
+      await visit(join(directory, entry.name));
+    }
+  }
+  await visit(run);
+  return files;
+}
+
+async function assertSourceArchive(run) {
+  const archive = `${run}.posts.zip`;
+  const info = await lstat(archive).catch((error) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!info?.isFile() || info.size === 0) {
+    throw new Error("Перед завершением сохраните ZIP всех исходных выгрузок рядом с папкой запуска.");
+  }
+  const integrity = spawnSync("unzip", ["-t", archive], { cwd: projectRoot, encoding: "utf8" });
+  if (integrity.status !== 0) throw new Error("Архив исходников не прошёл unzip -t; папка запуска сохранена.");
+  const listing = spawnSync("unzip", ["-Z1", archive], { cwd: projectRoot, encoding: "utf8" });
+  if (listing.status !== 0) throw new Error("Не удалось прочитать состав архива исходников.");
+  const entries = new Set(listing.stdout.split(/\r?\n/u).filter(Boolean).map((value) => value.replaceAll("\\", "/")));
+  const missing = [];
+  const different = [];
+  for (const file of await sourceArtifacts(run)) {
+    const expected = relative(projectRoot, file).split(sep).join("/");
+    if (!entries.has(expected)) {
+      missing.push(expected);
+      continue;
+    }
+    const current = await readFile(file);
+    const archived = spawnSync("unzip", ["-p", archive, expected], {
+      cwd: projectRoot, maxBuffer: Math.max(1024 * 1024, current.length + 1024),
+    });
+    if (archived.status !== 0 || !Buffer.isBuffer(archived.stdout) || !current.equals(archived.stdout)) {
+      different.push(expected);
+    }
+  }
+  if (missing.length) {
+    throw new Error(`В ZIP отсутствуют ${missing.length} исходных файлов. Сначала обновите архив; папка запуска сохранена.`);
+  }
+  if (different.length) {
+    throw new Error(`В ZIP не совпадает содержимое ${different.length} исходных файлов. Сначала обновите архив; папка запуска сохранена.`);
+  }
+}
+
+export async function finishEventInbox(path) {
   const run = resolve(path);
   const name = basename(run);
   if (!runName.test(name) || run !== join(await checkedInboxRoot(), name) || !(await lstat(run)).isDirectory()) {
@@ -34,12 +94,34 @@ async function finishEventInbox(path) {
     throw new Error("Перед завершением сохраните итоговую сводку рядом с папкой запуска.");
   }
 
+  await assertSourceArchive(run);
+
   const audit = spawnSync(process.execPath, ["tools/eventWorkflowReport.mjs", "audit", run], {
     cwd: projectRoot, encoding: "utf8",
   });
   if (audit.status !== 0) {
+    if (audit.stdout?.trim()) console.error(audit.stdout.trim());
     if (audit.stderr?.trim()) console.error(audit.stderr.trim());
     throw new Error("Разбор постов не завершён. Выполните pnpm events:report audit для списка.");
+  }
+
+  const workflow = JSON.parse(await readFile(`${run}.workflow.json`, "utf8"));
+  const verifyForDate = spawnSync(process.execPath, ["tools/eventWorkflowReport.mjs", "verify", run, projectRoot, "--as-of", workflow.run.date], {
+    cwd: projectRoot, encoding: "utf8",
+  });
+  if (verifyForDate.status !== 0) {
+    if (verifyForDate.stdout?.trim()) console.error(verifyForDate.stdout.trim());
+    throw new Error("Итоговая проверка карточек на дату запуска не прошла; папка запуска сохранена.");
+  }
+  const currentDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow", dateStyle: "short" }).format(new Date());
+  if (currentDate !== workflow.run.date) {
+    const verifyCurrent = spawnSync(process.execPath, ["tools/eventWorkflowReport.mjs", "verify", run, projectRoot], {
+      cwd: projectRoot, encoding: "utf8",
+    });
+    if (verifyCurrent.status !== 0) {
+      if (verifyCurrent.stdout?.trim()) console.error(verifyCurrent.stdout.trim());
+      throw new Error("Итоговая проверка карточек на текущую дату не прошла; папка запуска сохранена.");
+    }
   }
 
   const check = spawnSync("pnpm", ["events:check"], { cwd: projectRoot, stdio: "inherit" });

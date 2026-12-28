@@ -2,7 +2,7 @@
 title: "5 вёрст в парке Боева Дача"
 category: "sport"
 venue: "5 вёрст · Боева Дача"
-dates: [{"date":"2027-01-02"}]
+dates: [{"date":"2027-01-02","time":"09:00"}]
 price: "Бесплатно"
 booking: {"url":"https://5verst.ru/register/","label":"Зарегистрироваться и получить QR-код"}
 address: "Курск, Тускарная улица, 7, парк Боева Дача"
@@ -15,4 +15,4 @@ image: "/place-images/event-5-verst-boeva-dacha-2027-01-02-image-5-verst-v-parke
 mapThumbnail: "/place-map-thumbnails/event-5-verst-boeva-dacha-2027-01-02-map-thumbnail-5-verst-v-parke-boeva-dacha-d98e32db90.webp"
 ---
 
-Следующий старт 5 вёрст в парке Боева Дача назначен на 2 января. Участие бесплатное; для фиксации результата нужна регистрация и личный QR-код.
+Следующий старт 5 вёрст в парке Боева Дача назначен на 2 января в 9:00. Участие бесплатное; для фиксации результата нужна регистрация и личный QR-код.
