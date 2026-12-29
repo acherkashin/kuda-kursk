@@ -139,3 +139,43 @@ test("finish deletes a run only after an archived, reviewed workflow passes veri
     await rm(`${run}.workflow.json`, { force: true });
   }
 });
+
+test("audit, render and finish distinguish fully reviewed posts from incomplete source windows", async () => {
+  const run = await createRun();
+  const archive = `${run}.posts.zip`;
+  const runDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow", dateStyle: "short" }).format(new Date());
+  try {
+    for (const platform of ["telegram", "vk"]) {
+      await mkdir(join(run, platform, "posts"), { recursive: true });
+      await writeFile(join(run, platform, "summary.md"), `# Сводка выгрузки ${platform}\n`);
+    }
+    await writeFile(`${run}.summary.md`, [
+      "## Сохранено в афише", "", "## Требует ручного решения", "", "## Пропуски", "", "## Сбои", "",
+    ].join("\n"));
+    const zip = spawnSync("zip", ["-qr", archive, relative(projectRoot, run)], { cwd: projectRoot, encoding: "utf8" });
+    assert.equal(zip.status, 0, zip.stderr);
+    for (const status of ["partial", "error", "unknown", "missing"]) {
+      const source = { id: "S1", platform: "vk", title: "wall", url: "https://vk.ru/wall", status, error: "Incomplete window", count: 0, digest: false, instruction: null, categories: [], posts: [] };
+      await writeFile(`${run}.workflow.json`, JSON.stringify({
+        version: 1, run: { date: runDate, platformNotes: {}, notes: {} },
+        sources: status === "missing" ? [] : [source], cards: {},
+        other: status === "missing" ? [{ platform: "vk", url: source.url, title: "wall", disabled: false }] : [],
+      }));
+      const audit = spawnSync(process.execPath, ["tools/eventWorkflowReport.mjs", "audit", run], { cwd: projectRoot, encoding: "utf8" });
+      assert.notEqual(audit.status, 0, status);
+      const result = JSON.parse(audit.stdout);
+      assert.equal(result.coverage.ok, true, status);
+      assert.equal(result.postsForSchedule, null, status);
+      assert.equal(result.verifiedPostsForSchedule, 0, status);
+      assert.equal(result.sourceErrors.length, 1, status);
+      const render = spawnSync(process.execPath, ["tools/eventWorkflowReport.mjs", "render", run], { cwd: projectRoot, encoding: "utf8" });
+      assert.notEqual(render.status, 0, status);
+      assert.match(render.stderr, /Рендер заблокирован/, status);
+      await assert.rejects(finishEventInbox(run), /Разбор постов не завершён/);
+      await readFile(join(run, "vk/summary.md"), "utf8");
+    }
+  } finally {
+    await rm(run, { recursive: true, force: true });
+    for (const suffix of [".posts.zip", ".summary.md", ".workflow.json", ".workflow.html"]) await rm(`${run}${suffix}`, { force: true });
+  }
+});

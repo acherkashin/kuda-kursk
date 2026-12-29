@@ -306,6 +306,17 @@ function validateWorkflow(data) {
   }
 }
 
+function incompleteSources(data) {
+  const errors = data.sources.filter((source) => !["ok", "empty"].includes(source.status))
+    .map(({ url, status, error }) => ({ url, status, error }));
+  for (const source of data.other) {
+    if (platforms.includes(source.platform) && source.disabled !== true) {
+      errors.push({ url: source.url, status: "missing", error: "Включённый источник отсутствует в выгрузке." });
+    }
+  }
+  return errors;
+}
+
 async function renderWorkflow(run) {
   const path = run + ".workflow.html";
   const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
@@ -315,8 +326,8 @@ async function renderWorkflow(run) {
     post.kind === "unknown" || (post.kind === "mixed" && post.outcomes.includes("unknown")));
   const repeatedSkips = repeatedSkipReasons(posts);
   const coverage = compareWorkflowCoverage(data, await exportedPostFiles(run), await externalExportDirectories(run));
-  if (unreviewed.length || repeatedSkips.length || !coverage.ok) {
-    throw new Error("Рендер заблокирован: audit должен иметь пустые unreviewed/repeatedSkips и полное совпадение coverage.");
+  if (unreviewed.length || repeatedSkips.length || !coverage.ok || incompleteSources(data).length) {
+    throw new Error("Рендер заблокирован: audit должен иметь пустые unreviewed/repeatedSkips/sourceErrors и полное совпадение coverage.");
   }
   const summary = await readFile(run + ".summary.md", "utf8").catch((error) => {
     if (error.code !== "ENOENT") throw error;
@@ -400,11 +411,14 @@ async function auditWorkflow(run) {
   const unreviewed = posts.filter((post) => post.evidence === "export" || !post.steps.length || hasResult(post, "unknown"));
   const repeatedSkips = repeatedSkipReasons(posts);
   const coverage = compareWorkflowCoverage(data, await exportedPostFiles(run), await externalExportDirectories(run));
-  const sourceErrors = data.sources.filter((source) => source.status === "error" || source.status === "partial");
+  const sourceErrors = incompleteSources(data);
+  const verifiedPostsForSchedule = posts.filter((post) => !unreviewed.includes(post) && ["added", "updated", "restored"].some((kind) => hasResult(post, kind)) && post.cards.length).length;
+  const incomplete = unreviewed.length || repeatedSkips.length || !coverage.ok || sourceErrors.length;
   console.log(JSON.stringify({
     posts: posts.length,
     reviewedPosts: posts.length - unreviewed.length,
-    postsForSchedule: unreviewed.length || repeatedSkips.length || !coverage.ok ? null : posts.filter((post) => ["added", "updated", "restored"].some((kind) => hasResult(post, kind)) && post.cards.length).length,
+    postsForSchedule: incomplete ? null : verifiedPostsForSchedule,
+    verifiedPostsForSchedule,
     cards: Object.keys(data.cards).length,
     platforms: Object.fromEntries(platforms.map((platform) => {
       const sources = data.sources.filter((source) => source.platform === platform);
@@ -416,10 +430,10 @@ async function auditWorkflow(run) {
     unreviewed: unreviewed.map(({ id, url }) => ({ id, url })),
     repeatedSkips,
     coverage,
-    sourceErrors: sourceErrors.map(({ url, status, error }) => ({ url, status, error })),
+    sourceErrors,
     platformNotes: data.run.platformNotes,
   }, null, 2));
-  if (unreviewed.length || repeatedSkips.length || !coverage.ok) process.exitCode = 1;
+  if (incomplete) process.exitCode = 1;
 
   const summary = await readFile(run + ".summary.md", "utf8").catch((error) => {
     if (error.code !== "ENOENT") throw error;
