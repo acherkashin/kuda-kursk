@@ -1,3 +1,4 @@
+import { snapshotEventAddedDates } from "./eventAddedDates.mjs";
 import { spawnSync } from "node:child_process";
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join, relative, resolve, sep } from "node:path";
@@ -17,7 +18,9 @@ async function checkedInboxRoot() {
 
 export async function createEventInbox() {
   await mkdir(inboxRoot, { recursive: true });
-  return mkdtemp(join(await checkedInboxRoot(), "run-"));
+  const run = await mkdtemp(join(await checkedInboxRoot(), "run-"));
+  await snapshotEventAddedDates(projectRoot, run);
+  return run;
 }
 
 async function sourceArtifacts(run) {

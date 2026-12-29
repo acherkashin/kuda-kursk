@@ -1,6 +1,6 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { isEventCategorySlug, validateEventDates, validateEventInterests, validateEventParticipation, validateEventVenue, type EventDetails } from "../src/domain/events.ts";
+import { isEventCategorySlug, validateEventAddedDate, validateEventDates, validateEventInterests, validateEventParticipation, validateEventVenue, type EventDetails } from "../src/domain/events.ts";
 import { isEventId } from "../src/domain/eventPage.ts";
 import type { Coordinates, ExternalLink, PlaceFeature } from "../src/domain/places";
 import { normalizeSearchText } from "../src/domain/search.ts";
@@ -147,6 +147,7 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
     const participation = validateEventParticipation(metadata.price, metadata.booking);
     const venue = validateEventVenue(metadata.venue);
     const interests = validateEventInterests(metadata.interests);
+    const addedDate = validateEventAddedDate(metadata.addedDate);
     const image = hasCover ? requireEventAsset(metadata.image, "place-images", id, "image") : "";
     const mapThumbnail = hasCover ? requireEventAsset(metadata.mapThumbnail, "place-map-thumbnails", id, "map-thumbnail") : "";
     const assets = hasCover ? [image, mapThumbnail].map((asset) => join(root, "public", asset.slice(1))) : [];
@@ -164,7 +165,8 @@ async function readEvent(root: string, directory: string, fileName: string): Pro
             dates,
             ...participation,
             ...(venue === undefined ? {} : { venue }),
-            ...(interests === undefined ? {} : { interests })
+            ...(interests === undefined ? {} : { interests }),
+            ...(addedDate === undefined ? {} : { addedDate })
           },
           balloonContent: {
             name: title,

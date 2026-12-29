@@ -1,3 +1,4 @@
+import { expectedEventAddedDate, readEventAddedDateSnapshot, stampEventAddedDates } from "./eventAddedDates.mjs";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { access, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -447,6 +448,7 @@ async function verifyMapCards(run, targetRoot, today = getMoscowDate(), { report
   const data = JSON.parse(await readFile(run + ".workflow.json", "utf8"));
   validateWorkflow(data);
   const records = await readEventRecords(targetRoot);
+  const snapshot = await readEventAddedDateSnapshot(run);
   const features = new Map(records.map(({ feature }) => [feature.id, feature]));
   const missing = [];
   const mismatched = [];
@@ -464,7 +466,9 @@ async function verifyMapCards(run, targetRoot, today = getMoscowDate(), { report
     const { balloonContent, event, links } = feature.properties;
     const hasCover = Boolean(balloonContent.image && balloonContent.mapThumbnail);
     if (!hasCover) withoutCover.push(id);
+    const expectedAdded = expectedEventAddedDate(snapshot, id, card.outcome);
     const checks = {
+      addedDate: !expectedAdded || event.addedDate === expectedAdded.date,
       title: balloonContent.name === card.title,
       address: balloonContent.address === card.address,
       announcement: links[0].url === card.announcement,
@@ -578,15 +582,19 @@ const entryPath = process.argv[1] && await import("node:fs/promises").then(({ re
 if (entryPath && import.meta.url === pathToFileURL(entryPath).href) try {
   const [command, arg, ...extra] = process.argv.slice(2);
   const run = arg && resolve(arg);
-  const argumentCounts = { init: 0, render: 0, audit: 0, leads: 0, verify: 1, compare: 2 };
+  const argumentCounts = { init: 0, render: 0, audit: 0, leads: 0, stamp: 1, verify: 1, compare: 2 };
   const dateOverride = command === "verify" && extra[1] === "--as-of" && isEventDate(extra[2]) ? extra[2] : undefined;
   if (!run || extra.length !== (dateOverride ? 3 : argumentCounts[command]) ||
       join(inboxRoot, basename(run)) !== run || !/^run-[a-z\d]{6}$/i.test(basename(run)) ||
       !Object.hasOwn(argumentCounts, command)) {
-    throw new Error("Использование — pnpm events:report init|render|audit|leads <папка-запуска>; verify <папка-запуска> <корень-карты> [--as-of YYYY-MM-DD]; compare <папка-запуска> <прежний.workflow.json> <корень-карты>");
+    throw new Error("Использование — pnpm events:report init|render|audit|leads <папка-запуска>; stamp|verify <папка-запуска> <корень-карты> [--as-of YYYY-MM-DD]; compare <папка-запуска> <прежний.workflow.json> <корень-карты>");
   }
   if (command === "audit") await auditWorkflow(run);
   else if (command === "leads") await findDateLeads(run);
+  else if (command === "stamp") {
+    validateWorkflow(JSON.parse(await readFile(run + ".workflow.json", "utf8")));
+    console.log(JSON.stringify(await stampEventAddedDates(resolve(extra[0]), run)));
+  }
   else if (command === "verify") await verifyMapCards(run, resolve(extra[0]), dateOverride);
   else if (command === "compare") await compareMapCards(run, resolve(extra[0]), resolve(extra[1]));
   else console.log(await (command === "init" ? initWorkflow(run) : renderWorkflow(run)));

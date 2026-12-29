@@ -48,3 +48,16 @@ export const EmptyCategory: Story = {
     emptyCategoryLabel: "Вся афиша"
   }
 };
+
+export const NewEvent: Story = {
+  args: {
+    title: "Афиша Курска",
+    today: "2026-12-29",
+    entries: [{
+      place: { ...place, properties: { ...place.properties, event: {
+        dates: [{ date: "2027-01-02" }], price: "Бесплатно", booking: null, addedDate: "2026-12-29"
+      } } },
+      date: "2027-01-02", dateLabel: "2 янв. 2027 г."
+    }]
+  }
+};

@@ -98,7 +98,8 @@ export function EventMarkerOverlay({ map, places, activePlace, onPlaceSelect }: 
             <EventMarkerButton
               id={place.id}
               name={name}
-              label={[title, date].filter(Boolean).join(", ")}
+              label={[title, date, place.properties.eventMarkerNew === true ? "Есть новые события" : ""].filter(Boolean).join(", ")}
+              isNew={place.properties.eventMarkerNew === true}
               date={date}
               thumbnail={resolvePublicPath(thumbnail)}
               selected={place.id === activePlace?.id}

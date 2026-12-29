@@ -6,6 +6,7 @@ export type EventDate = {
 
 export type EventDateRange = { start: string; end: string };
 export const EVENT_DATE_SEARCH_PARAM = "date";
+export const EVENT_NEW_SEARCH_PARAM = "new";
 
 export type EventBooking = {
   label: string;
@@ -17,7 +18,7 @@ export type EventParticipation = {
   booking: EventBooking | null;
 };
 
-export type EventDetails = EventParticipation & { dates: EventDate[]; venue?: string; interests?: EventInterestSlug[] };
+export type EventDetails = EventParticipation & { dates: EventDate[]; venue?: string; interests?: EventInterestSlug[]; addedDate?: string };
 
 export const eventCategories = [
   { slug: "sport", label: "Спорт" },
@@ -92,6 +93,19 @@ export function isEventDate(value: unknown): value is string {
 
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function validateEventAddedDate(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (!isEventDate(value)) throw new Error("Event addedDate must be a valid YYYY-MM-DD date");
+  return value;
+}
+
+/** Сегодня и два предыдущих календарных дня по Москве. */
+export function isNewEvent(addedDate: string | undefined, today = getMoscowDate()): boolean {
+  if (!addedDate || !isEventDate(addedDate) || addedDate > today) return false;
+  const start = new Date(Date.parse(`${today}T00:00:00Z`) - 2 * DAY_MS).toISOString().slice(0, 10);
+  return addedDate >= start;
 }
 
 export function validateEventDates(value: unknown): EventDate[] {

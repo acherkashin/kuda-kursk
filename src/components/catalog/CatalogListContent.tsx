@@ -1,3 +1,5 @@
+import { isNewEvent } from "../../domain/events";
+import { NewEventBadge } from "../ui/NewEventBadge";
 import { ChevronRightIcon } from "lucide-react";
 import type { MouseEvent, ReactNode, Ref } from "react";
 import { catalogListSubtitle, type catalogListEntries } from "../../domain/catalogList";
@@ -6,6 +8,7 @@ import { ButtonLink } from "../ui/ButtonLink";
 
 export type CatalogListContentProps = {
   title: string;
+  today?: string;
   entries: ReturnType<typeof catalogListEntries>;
   state: "loading" | "ready" | "error";
   summary?: ReactNode;
@@ -19,7 +22,7 @@ export type CatalogListContentProps = {
   headingId?: string;
 };
 
-export function CatalogListContent({ title, entries, state, summary, emptyCategoryHref, emptyCategoryLabel = "Все места", detailsOpen, onSelect, getImageSrc, getHref, scrollContainer, headingId = "catalog-heading" }: CatalogListContentProps) {
+export function CatalogListContent({ title, today, entries, state, summary, emptyCategoryHref, emptyCategoryLabel = "Все места", detailsOpen, onSelect, getImageSrc, getHref, scrollContainer, headingId = "catalog-heading" }: CatalogListContentProps) {
   return (
     <section ref={scrollContainer} aria-labelledby={headingId} aria-busy={state === "loading"} inert={detailsOpen} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="mx-auto w-full max-w-[932px] px-4 pt-1 pb-3 sm:pt-2">
@@ -38,6 +41,7 @@ export function CatalogListContent({ title, entries, state, summary, emptyCatego
               <ul className="divide-y divide-[var(--color-line)] overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)]">
                 {entries.map(({ place, dateLabel }) => {
                   const name = getPlaceName(place);
+                  const isNew = isNewEvent(place.properties.event?.addedDate, today);
                   const { image, mapThumbnail } = place.properties.balloonContent;
                   const subtitle = catalogListSubtitle(place, dateLabel);
                   const subtitleId = subtitle ? `${headingId}-${encodeURIComponent(getPlaceId(place))}-subtitle` : undefined;
@@ -46,14 +50,14 @@ export function CatalogListContent({ title, entries, state, summary, emptyCatego
                       <a
                         className="flex min-h-16 items-center gap-3 px-3 py-2 text-[var(--color-text)] no-underline transition-colors hover:bg-[var(--color-surface-lower)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-accent)] sm:gap-4 sm:px-4"
                         href={getHref(place)}
-                        aria-label={name}
+                        aria-label={isNew ? `${name}, новое событие` : name}
                         aria-describedby={subtitleId}
                         onClick={onSelect ? (event) => onSelect(event, place) : undefined}
                       >
                         {mapThumbnail || image ? <img src={getImageSrc(mapThumbnail || image)} alt="" width={56} height={56} loading="lazy" decoding="async" className="size-12 flex-none rounded-lg object-cover sm:size-14" /> : null}
                         <span className="min-w-0 flex-1">
                           <span className="block leading-snug font-semibold">{name}</span>
-                          {subtitle ? <span id={subtitleId} className="mt-0.5 block text-sm text-[var(--color-muted)]">{subtitle}</span> : null}
+                          {subtitle || isNew ? <span id={subtitleId} className="mt-0.5 block text-sm text-[var(--color-muted)]">{isNew ? <><NewEventBadge />{" "}</> : null}{subtitle}</span> : null}
                         </span>
                         <ChevronRightIcon size={18} aria-hidden="true" className="flex-none text-[var(--color-muted)]" />
                       </a>

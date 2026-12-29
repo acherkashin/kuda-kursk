@@ -1,8 +1,9 @@
 import { type Ref, useCallback, useEffect, useId, useRef, useState } from "react";
-import { CalendarDaysIcon, InfoIcon, MapPinIcon, SearchIcon } from "lucide-react";
+import { CalendarDaysIcon, SparklesIcon, InfoIcon, MapPinIcon, SearchIcon } from "lucide-react";
 import { catalogPath } from "../../domain/catalogList";
 import type { EventDateRange } from "../../domain/events";
 import { EVENTS_MAP_SLUG } from "../../domain/mapCatalog";
+import { FilterChip } from "../ui/FilterChip";
 import { IconButton } from "../ui/IconButton";
 import { SegmentedNav } from "../ui/SegmentedNav";
 import { CategoryFilter, type CategoryFilterItem } from "../filters/CategoryFilter";
@@ -39,6 +40,8 @@ type MapTopControlsProps = {
   activeInterests?: readonly string[] | undefined;
   onInterestToggle?: ((slug: string) => void) | undefined;
   onFiltersReset?: (() => void) | undefined;
+  showOnlyNew?: boolean;
+  onNewFilterChange?: () => void;
   selectedDateRange?: EventDateRange | null;
   today?: string;
   onDateChange?: (range: EventDateRange | null) => void;
@@ -173,6 +176,8 @@ export function MapTopControls({
   onDateChange,
   onFiltersReset,
   onInterestToggle,
+  showOnlyNew = false,
+  onNewFilterChange,
   selectedDateRange = null,
   today,
   onMapNavigate,
@@ -320,6 +325,11 @@ export function MapTopControls({
               onInterestToggle={onInterestToggle}
             />
           )}
+          {isEventsMap && onNewFilterChange ? (
+            <FilterChip compact isSelected={showOnlyNew} onClick={onNewFilterChange} aria-label="Новое за последние три дня" title="Добавлено сегодня или за два предыдущих дня">
+              <SparklesIcon size={12} aria-hidden="true" /> Новое
+            </FilterChip>
+          ) : null}
           {isEventsMap && today && onDateChange ? (
             <EventDateFilter value={selectedDateRange} today={today} isMobile={isMobile} onChange={onDateChange} />
           ) : null}

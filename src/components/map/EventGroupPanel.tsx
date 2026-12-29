@@ -1,12 +1,14 @@
+import { isNewEvent } from "../../domain/events";
+import { NewEventBadge } from "../ui/NewEventBadge";
 import { XIcon } from "lucide-react";
 import { sessionLabel, upcomingSessions } from "../../domain/eventMarkers";
 import { getPlaceName, type PlaceFeature } from "../../domain/places";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 
-type Props = { places: PlaceFeature[]; onClose: () => void; onSelect: (place: PlaceFeature) => void };
+type Props = { today?: string; places: PlaceFeature[]; onClose: () => void; onSelect: (place: PlaceFeature) => void };
 
-export function EventGroupPanel({ places, onClose, onSelect }: Props) {
+export function EventGroupPanel({ today, places, onClose, onSelect }: Props) {
   const firstPlace = places[0];
   return (
     <aside aria-label="Мероприятия на площадке" className="fixed top-4 right-4 bottom-4 z-4 w-[min(410px,calc(100vw-32px))] overflow-y-auto rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-panel)] max-[700px]:top-auto max-[700px]:right-3 max-[700px]:bottom-[max(12px,env(safe-area-inset-bottom))] max-[700px]:left-3 max-[700px]:max-h-[60dvh] max-[700px]:w-auto">
@@ -38,7 +40,7 @@ export function EventGroupPanel({ places, onClose, onSelect }: Props) {
               ) : null}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-[var(--color-accent-strong)]">{upcomingSessions(place).map((session) => sessionLabel(session)).join(", ")}</p>
-                <p className="mt-1 text-sm font-semibold text-[var(--color-text)]">{name}</p>
+                <p className="mt-1 text-sm font-semibold text-[var(--color-text)]">{name} {isNewEvent(place.properties.event?.addedDate, today) ? <NewEventBadge /> : null}</p>
                 {excerpt ? (
                   <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">{excerpt}</p>
                 ) : null}

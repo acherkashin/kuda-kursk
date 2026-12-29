@@ -69,7 +69,8 @@ export const EventsMap = {
     activeCategories: ["restaurant"],
     isEventsMap: true,
     today: "2026-12-03",
-    onDateChange: fn()
+    onDateChange: fn(),
+    onNewFilterChange: fn()
   }
 } satisfies Story;
 
@@ -134,3 +135,5 @@ export const ListView: Story = {
   args: { isList: true },
   parameters: { mapPath: "/maps/main/list/" }
 };
+
+export const NewEventsFilter: Story = { args: { ...EventsMap.args, showOnlyNew: true } };
