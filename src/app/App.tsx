@@ -46,7 +46,7 @@ import { createListSeoMetadata, createMapSeoMetadata } from "../domain/seoMetada
 import { createAnalyticsAdapter } from "../services/analytics/analyticsAdapter";
 import { readStoredAnalyticsConsent, storeAnalyticsConsent } from "../services/analytics/analyticsConsentStorage";
 import { loadYandexMetrika } from "../services/analytics/yandexMetrika";
-import { registerServiceWorker } from "../services/pwa/registerServiceWorker";
+import { subscribeToForegroundResume } from "../services/pwa/foregroundResume";
 import { usePwaInstallPrompt } from "../services/pwa/usePwaInstallPrompt";
 import { resolvePublicPath } from "../services/publicPath";
 import { updatePageMetadata } from "../services/updatePageMetadata";
@@ -222,21 +222,36 @@ export function App() {
     }
 
     let cancelled = false;
-    setMapLoad(null);
-    void loadPlaces(currentMap.dataPath)
-      .then((loadedPlaces) => {
-        if (!cancelled) {
-          setMapLoad({ slug: currentMap.slug, places: loadedPlaces });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setMapLoad({ slug: currentMap.slug, error: true });
-        }
-      });
+    let loading = false;
+    const refresh = () => {
+      if (loading || cancelled) return;
+      loading = true;
+      void loadPlaces(currentMap.dataPath, { revalidate: true })
+        .then((loadedPlaces) => {
+          if (cancelled) return;
+          setMapLoad(previous =>
+            previous?.slug === currentMap.slug && "places" in previous &&
+            JSON.stringify(previous.places) === JSON.stringify(loadedPlaces)
+              ? previous
+              : { slug: currentMap.slug, places: loadedPlaces }
+          );
+        })
+        .catch(() => {
+          if (cancelled) return;
+          // Keep the last working map visible if refreshing fails or is offline.
+          setMapLoad(previous => previous?.slug === currentMap.slug && "places" in previous
+            ? previous
+            : { slug: currentMap.slug, error: true });
+        })
+        .finally(() => { loading = false; });
+    };
 
+    setMapLoad(null);
+    refresh();
+    const unsubscribe = subscribeToForegroundResume(refresh);
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [currentMap]);
 
@@ -347,10 +362,6 @@ export function App() {
       });
     return () => controller.abort();
   }, [basePlaces, currentMap, eventSelection, isEventsMap, loadState, placeById, places, searchParams, selectedPlaceId, updateSearchParams]);
-
-  useEffect(() => {
-    registerServiceWorker();
-  }, []);
 
   useEffect(() => {
     if (analyticsEnabled) {
