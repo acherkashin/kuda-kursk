@@ -1,5 +1,5 @@
 import { EVENT_INTERESTS_SEARCH_PARAM, parseEventCategoriesParam, parseEventInterestsParam } from "./eventFilters";
-import { eventCategories, eventInterests, firstEventDateFrom, formatEventDate, isEventInterestSlug, type EventDate } from "./events";
+import { eventCategories, eventInterests, firstEventDateFrom, formatEventDate, isEventInterestSlug, type EventCategorySlug, type EventDate, type EventInterestSlug } from "./events";
 import { EVENTS_MAP_SLUG, mainMap } from "./mapCatalog";
 import { parsePlaceCategory, placeCategories, PLACE_CATEGORY_SEARCH_PARAM } from "./placeCategories";
 import { getPlaceName, type PlaceFeature } from "./places";
@@ -78,6 +78,25 @@ export function catalogListEntries(places: PlaceFeature[], slug: ListMapSlug, fr
     (first.date ?? "").localeCompare(second.date ?? "") ||
     russianNameOrder.compare(getPlaceName(first.place), getPlaceName(second.place))
   );
+}
+
+export type CatalogListEventTag = { slug: EventCategorySlug | EventInterestSlug; label: string };
+
+/** Краткий формат и аудитория только из подтверждённых категории и интересов. */
+export function catalogListEventTags(place: PlaceFeature): CatalogListEventTag[] {
+  const { event, categories } = place.properties;
+  if (!event) return [];
+
+  const category = eventCategories.find(({ slug }) => categories?.includes(slug));
+  const isMasterclass = event.interests?.includes("masterclass") ?? false;
+  const tags: CatalogListEventTag[] = [];
+  // Мастер-класс конкретнее общей категории «Культура».
+  if (category && !(isMasterclass && category.slug === "culture")) {
+    tags.push({ slug: category.slug, label: category.slug === "excursion" ? "Экскурсия" : category.label });
+  }
+  if (isMasterclass) tags.push({ slug: "masterclass", label: "Мастер-класс" });
+  if (event.interests?.includes("kids")) tags.push({ slug: "kids", label: "Для детей" });
+  return tags;
 }
 
 export function catalogListSubtitle(place: PlaceFeature, dateLabel?: string) {

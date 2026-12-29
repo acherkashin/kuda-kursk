@@ -1,8 +1,9 @@
 import { isNewEvent } from "../../domain/events";
+import { EventFormatTags } from "../ui/EventFormatTags";
 import { NewEventBadge } from "../ui/NewEventBadge";
 import { ChevronRightIcon } from "lucide-react";
 import type { MouseEvent, ReactNode, Ref } from "react";
-import { catalogListSubtitle, type catalogListEntries } from "../../domain/catalogList";
+import { catalogListEventTags, catalogListSubtitle, type catalogListEntries } from "../../domain/catalogList";
 import { getPlaceId, getPlaceName, type PlaceFeature } from "../../domain/places";
 import { ButtonLink } from "../ui/ButtonLink";
 
@@ -44,19 +45,23 @@ export function CatalogListContent({ title, today, entries, state, summary, empt
                   const isNew = isNewEvent(place.properties.event?.addedDate, today);
                   const { image, mapThumbnail } = place.properties.balloonContent;
                   const subtitle = catalogListSubtitle(place, dateLabel);
-                  const subtitleId = subtitle ? `${headingId}-${encodeURIComponent(getPlaceId(place))}-subtitle` : undefined;
+                  const tags = catalogListEventTags(place);
+                  const rowId = `${headingId}-${encodeURIComponent(getPlaceId(place))}`;
+                  const subtitleId = subtitle ? `${rowId}-subtitle` : undefined;
+                  const formatId = `${rowId}-format`;
                   return (
                     <li key={getPlaceId(place)}>
                       <a
                         className="flex min-h-16 items-center gap-3 px-3 py-2 text-[var(--color-text)] no-underline transition-colors hover:bg-[var(--color-surface-lower)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-accent)] sm:gap-4 sm:px-4"
                         href={getHref(place)}
                         aria-label={isNew ? `${name}, новое событие` : name}
-                        aria-describedby={subtitleId}
+                        aria-describedby={[subtitleId, tags.length ? formatId : undefined].filter(Boolean).join(" ") || undefined}
                         onClick={onSelect ? (event) => onSelect(event, place) : undefined}
                       >
                         {mapThumbnail || image ? <img src={getImageSrc(mapThumbnail || image)} alt="" width={56} height={56} loading="lazy" decoding="async" className="size-12 flex-none rounded-lg object-cover sm:size-14" /> : null}
                         <span className="min-w-0 flex-1">
                           <span className="block leading-snug font-semibold">{name}</span>
+                          {tags.length ? <EventFormatTags id={formatId} tags={tags} /> : null}
                           {subtitle || isNew ? <span id={subtitleId} className="mt-0.5 block text-sm text-[var(--color-muted)]">{isNew ? <><NewEventBadge />{" "}</> : null}{subtitle}</span> : null}
                         </span>
                         <ChevronRightIcon size={18} aria-hidden="true" className="flex-none text-[var(--color-muted)]" />

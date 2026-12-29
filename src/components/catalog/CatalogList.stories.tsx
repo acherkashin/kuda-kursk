@@ -54,8 +54,8 @@ export const NewEvent: Story = {
     title: "Афиша Курска",
     today: "2026-12-29",
     entries: [{
-      place: { ...place, properties: { ...place.properties, event: {
-        dates: [{ date: "2027-01-02" }], price: "Бесплатно", booking: null, addedDate: "2026-12-29"
+      place: { ...place, properties: { ...place.properties, categories: ["culture"], event: {
+        dates: [{ date: "2027-01-02" }], price: "Бесплатно", booking: null, addedDate: "2026-12-29", interests: ["masterclass", "kids"]
       } } },
       date: "2027-01-02", dateLabel: "2 янв. 2027 г."
     }]
