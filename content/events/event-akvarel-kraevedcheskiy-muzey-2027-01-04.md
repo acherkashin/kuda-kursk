@@ -14,6 +14,7 @@ coverSource: "https://t.me/museumkursk/7080"
 coverReference: "https://t.me/museumkursk/7080"
 image: "/place-images/event-akvarel-kraevedcheskiy-muzey-2027-01-04-image-master-klass-akvarel-c7560206af.webp"
 mapThumbnail: "/place-map-thumbnails/event-akvarel-kraevedcheskiy-muzey-2027-01-04-map-thumbnail-master-klass-akvarel-c7560206af.webp"
+addedDate: "2026-12-29"
 ---
 
 Мастер-класс по акварели в краеведческом музее. 0+. Занятие проводят для групп от пяти человек по предварительной записи.

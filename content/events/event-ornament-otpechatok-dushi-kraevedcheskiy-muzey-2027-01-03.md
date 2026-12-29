@@ -14,6 +14,7 @@ coverSource: "https://t.me/museumkursk/7080"
 coverReference: "https://t.me/museumkursk/7080"
 image: "/place-images/event-ornament-otpechatok-dushi-kraevedcheskiy-muzey-2027-01-03-image-master-klass-ornament-kak-otpechatok-dushi-c7560206af.webp"
 mapThumbnail: "/place-map-thumbnails/event-ornament-otpechatok-dushi-kraevedcheskiy-muzey-2027-01-03-map-thumbnail-master-klass-ornament-kak-otpechatok-dushi-c7560206af.webp"
+addedDate: "2026-12-29"
 ---
 
 Мастер-класс об орнаменте в краеведческом музее. 7+. Занятие проводят для групп от пяти человек по предварительной записи.

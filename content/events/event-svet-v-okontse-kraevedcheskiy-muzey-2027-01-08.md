@@ -14,6 +14,7 @@ coverSource: "https://t.me/museumkursk/7081"
 coverReference: "https://t.me/museumkursk/7081"
 image: "/place-images/event-svet-v-okontse-kraevedcheskiy-muzey-2027-01-08-image-master-klass-svet-v-okontse-d7c3544f92.webp"
 mapThumbnail: "/place-map-thumbnails/event-svet-v-okontse-kraevedcheskiy-muzey-2027-01-08-map-thumbnail-master-klass-svet-v-okontse-d7c3544f92.webp"
+addedDate: "2026-12-29"
 ---
 
 Мастер-класс «Свет в оконце» в краеведческом музее. 6+. Занятие проводят для групп от пяти человек по предварительной записи.
