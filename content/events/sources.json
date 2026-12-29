@@ -23,6 +23,7 @@
   { "platform": "vk", "url": "https://vk.ru/club211653398", "categories": ["excursion"], "instruction": "Курский экскурсовод Екатерина Мирошникова. Если явно не указан другой город, ищи улицу или ориентир маршрута в Курске. Когда точка сбора не указана, можно поставить проверенный ориентир на этой улице и пометить точку как приблизительную. Пометка «мест нет» не означает отмену экскурсии." },
   { "platform": "vk", "url": "https://vk.ru/cultdirect46", "categories": ["culture"] },
   { "platform": "vk", "url": "https://vk.ru/graf_art_studio", "categories": ["culture"] },
+  { "platform": "vk", "url": "https://vk.ru/kidsafisha_kursk", "categories": ["sport", "restaurant", "culture", "excursion"], "isEventDigest": true, "instruction": "Детская и семейная афиша Курска. Проверяй даты и условия у первичного организатора или площадки; отмечай kids при явно детской или семейной программе. Не включай постоянные секции, обычную рекламу, розыгрыши и услуги без конкретного публичного мероприятия; проверяй дубли с существующими карточками." },
   { "platform": "instagram", "url": "https://www.instagram.com/culture.kursk/", "categories": ["restaurant"], "downloadPosts": false },
   { "platform": "instagram", "url": "https://www.instagram.com/sei__restaurant/", "categories": ["restaurant"], "downloadPosts": false },
   { "platform": "instagram", "url": "https://www.instagram.com/sava.rest/", "categories": ["restaurant"], "downloadPosts": false },
