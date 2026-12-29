@@ -188,6 +188,9 @@ export function App() {
 
   const updateSearchParams = useCallback(
     (update: (nextSearchParams: URLSearchParams) => void, options?: { replace?: boolean }) => {
+      // BrowserRouter updates history before React commits the next view.
+      // Events from the outgoing map must not replace the new list route.
+      if (window.location.pathname !== resolvePublicPath(location.pathname)) return;
       const nextSearchParams = new URLSearchParams(searchParamsRef.current);
       update(nextSearchParams);
       searchParamsRef.current = nextSearchParams;

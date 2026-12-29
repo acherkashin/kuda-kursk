@@ -443,8 +443,8 @@ export function KurskMap({
       if (import.meta.env.DEV) {
         delete (window as typeof window & { __kurskMap?: maplibregl.Map }).__kurskMap;
       }
-      map.remove();
       mapRef.current = null;
+      map.remove();
     };
   }, []);
 
@@ -466,6 +466,7 @@ export function KurskMap({
     }
 
     const syncZoom = () => {
+      if (mapRef.current !== map) return;
       onZoomChange(map.getZoom());
     };
 
