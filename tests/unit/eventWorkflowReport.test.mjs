@@ -69,3 +69,30 @@ test("coverage rejects a source snapshot stored outside the active run", () => {
   assert.equal(coverage.ok, false);
   assert.deepEqual(coverage.externalExports, ["fresh-window"]);
 });
+
+test("VK falls back to the official API only for a verified open community when public HTML omits the wall", async () => {
+  const { loadPublicWallOrApi } = await import("../../tools/vkPublicWall.mjs");
+  const calls = [];
+  const response = { count: 1, items: [{ owner_id: -42, id: 1 }] };
+  const deps = {
+    load: async () => "<html>public community without wall prefetch</html>",
+    api: async (method, params, token) => {
+      calls.push({ method, params, token });
+      if (method === "groups.getById") return { groups: [{ id: 42, is_closed: 0 }] };
+      if (method === "wall.get") return response;
+      throw Error("unexpected API method");
+    },
+  };
+  assert.deepEqual(await loadPublicWallOrApi("channel", "test-token", deps), { ownerId: -42, wall: response });
+  assert.deepEqual(calls.map(x => x.method), ["groups.getById", "wall.get"]);
+  assert.equal(calls[1].params.owner_id, -42);
+  calls.length = 0;
+  await assert.rejects(loadPublicWallOrApi("channel", undefined, deps), /PUBLIC_WALL_UNAVAILABLE/);
+  assert.deepEqual(calls, []);
+  calls.length = 0;
+  await assert.rejects(loadPublicWallOrApi("channel", "test-token", {
+    ...deps,
+    api: async method => { calls.push(method); return { groups: [{ id: 42, is_closed: 1 }] }; },
+  }), /VK_API_GROUP_NOT_PUBLIC/);
+  assert.deepEqual(calls, ["groups.getById"]);
+});

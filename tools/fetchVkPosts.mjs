@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createEventInbox, writePostExport } from "./eventPostInbox.mjs";
-import { ExportError, communityName, fetchVkWallApi, loadPublicWall, readPublicWall } from "./vkPublicWall.mjs";
+import { ExportError, communityName, fetchVkWallApi, loadPublicWallOrApi } from "./vkPublicWall.mjs";
 
 const sourceFile = new URL("../content/events/sources.json", import.meta.url);
 const defaultWindowDays = 7;
@@ -102,9 +102,7 @@ async function collectCommunity(community, window, token) {
   try {
     if (!community.name) throw new ExportError("INVALID_COMMUNITY_URL");
     stage = "load";
-    const html = await loadPublicWall(community.name);
-    stage = "parse";
-    const { ownerId, wall } = readPublicWall(html);
+    const { ownerId, wall } = await loadPublicWallOrApi(community.name, token);
     const seen = new Set();
     const oldest = collectWallPosts(wall.items, ownerId, community, window, seen);
     if (oldest >= window.from && (wall.next_from || wall.count > wall.items.length)) {

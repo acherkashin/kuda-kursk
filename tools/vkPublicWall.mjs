@@ -94,3 +94,25 @@ export async function loadPublicWall(name) {
   const url = `https://vk.ru/${encodeURIComponent(name)}`;
   return fetchPublic(url, (response) => response.text());
 }
+
+// Some public group pages no longer embed wall.get. Use the existing official
+// API token only after confirming the group is open; never retrieve closed walls.
+export async function loadPublicWallOrApi(name, token, { load = loadPublicWall, api = fetchVkWallApi } = {}) {
+  try {
+    return readPublicWall(await load(name));
+  } catch (error) {
+    if (!token) throw error;
+  }
+  const { groups } = await api("groups.getById", { group_ids: name }, token);
+  const group = Array.isArray(groups) && groups.length === 1 ? groups[0] : null;
+  if (!Number.isSafeInteger(group?.id) || group.id <= 0 || group.is_closed !== 0 || group.deactivated) {
+    throw new ExportError("VK_API_GROUP_NOT_PUBLIC");
+  }
+  const ownerId = -group.id;
+  const wall = await api("wall.get", { owner_id: ownerId, count: 100, offset: 0 }, token);
+  if (!Array.isArray(wall?.items) || !Number.isSafeInteger(wall.count) || wall.count < 0 ||
+      (wall.items.length === 0 && wall.count !== 0)) {
+    throw new ExportError("VK_API_INVALID_WALL");
+  }
+  return { ownerId, wall };
+}
