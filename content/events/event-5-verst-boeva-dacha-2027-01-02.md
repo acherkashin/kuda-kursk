@@ -7,12 +7,12 @@ price: "Бесплатно"
 booking: {"url":"https://5verst.ru/register/","label":"Зарегистрироваться и получить QR-код"}
 address: "Курск, Тускарная улица, 7, парк Боева Дача"
 coordinates: [36.209818,51.742172]
-announcement: "https://vk.ru/wall-195330149_6072"
+announcement: "https://vk.ru/wall-195330149_6083"
 locationSource: "https://5verst.ru/boevadacha/course/"
-coverSource: "https://vk.ru/wall-195330149_6045"
-coverReference: "/place-images/event-5-verst-boeva-dacha-2026-12-26-image-5-verst-boeva-dacha-236-d133491b43.webp"
-image: "/place-images/event-5-verst-boeva-dacha-2027-01-02-image-5-verst-v-parke-boeva-dacha-d98e32db90.webp"
-mapThumbnail: "/place-map-thumbnails/event-5-verst-boeva-dacha-2027-01-02-map-thumbnail-5-verst-v-parke-boeva-dacha-d98e32db90.webp"
+coverSource: "https://vk.ru/wall-195330149_6083"
+coverReference: "https://vk.ru/wall-195330149_6083"
+image: "/place-images/event-5-verst-boeva-dacha-2027-01-02-image-5-verst-v-parke-boeva-dacha-fcdfb2ba09.webp"
+mapThumbnail: "/place-map-thumbnails/event-5-verst-boeva-dacha-2027-01-02-map-thumbnail-5-verst-v-parke-boeva-dacha-fcdfb2ba09.webp"
 ---
 
-Следующий старт 5 вёрст в парке Боева Дача назначен на 2 января в 9:00. Участие бесплатное; для фиксации результата нужна регистрация и личный QR-код.
+Первые 5 км года на Боевой Даче пройдут в костюмах. Разминка в 8:45, старт в 9:00. В программе хоровод у ёлки и чтение стихов. Можно принести чай и угощение. Участие бесплатное, для фиксации результата нужен личный QR-код.

@@ -1,0 +1,19 @@
+---
+title: "Новогодний огонёк с группой «Каролина»"
+category: "culture"
+venue: "Арт-ресто-клуб «Атмосфера»"
+dates: [{"date":"2027-01-06","time":"21:00"}]
+price: null
+booking: {"url":"tel:+79684994167","label":"Уточнить билеты по телефону"}
+address: "Курск, улица Дзержинского, 40, 3-й этаж"
+coordinates: [36.186605,51.726927]
+announcement: "https://vk.ru/wall-223700658_3441"
+locationSource: "https://yandex.com/maps/org/atmosfera/225705908058/"
+coverSource: "https://vk.ru/wall-223700658_3441"
+coverReference: "https://vk.ru/wall-223700658_3441"
+image: "/place-images/event-novogodniy-ogonek-karolina-atmosfera-2027-01-06-image-novogodniy-ogonek-s-gruppoy-karolina-dccc162c97.webp"
+mapThumbnail: "/place-map-thumbnails/event-novogodniy-ogonek-karolina-atmosfera-2027-01-06-map-thumbnail-novogodniy-ogonek-s-gruppoy-karolina-dccc162c97.webp"
+addedDate: "2026-12-31"
+---
+
+«Каролина» исполнит хиты в программе «Новогодний огонёк со звёздами 80–90-х». Гостей ждут с 19:00, концерт начнётся в 21:00. Вход 12+.
