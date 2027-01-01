@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { ExportError, communityName, fetchPublic, fetchVkWallApi, loadPublicWall, readPublicWall, writeAtomically } from "./vkPublicWall.mjs";
+import { ExportError, communityName, fetchPublic, fetchVkWallApi, loadPublicWallOrApi, writeAtomically } from "./vkPublicWall.mjs";
 
 const postUrl = /^https:\/\/(?:www\.|m\.)?vk\.(?:ru|com)\/wall(-?[1-9]\d*)_([1-9]\d*)\/?(?:[?#].*)?$/i;
 const photoReference = /^photo-?[1-9]\d*_[1-9]\d*$/;
@@ -28,11 +28,11 @@ function findPost(wall, ownerId, postOwner, postId) {
 }
 
 async function loadPost(source, postOwner, postId) {
-  const { ownerId, wall } = readPublicWall(await loadPublicWall(source));
+  const token = process.env.VK_API_TOKEN?.trim();
+  const { ownerId, wall } = await loadPublicWallOrApi(source, token);
   try {
     return findPost(wall, ownerId, postOwner, postId);
   } catch (error) {
-    const token = process.env.VK_API_TOKEN?.trim();
     if (error.message !== "POST_OUTSIDE_PUBLIC_WALL_WINDOW" || !token || String(ownerId) !== postOwner) throw error;
     const { items } = await fetchVkWallApi("wall.getById", { posts: `${postOwner}_${postId}` }, token);
     if (!Array.isArray(items)) throw new ExportError("VK_API_INVALID_WALL");
