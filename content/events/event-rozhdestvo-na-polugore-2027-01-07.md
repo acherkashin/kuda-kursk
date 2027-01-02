@@ -14,6 +14,7 @@ coverReference: "/place-images/event-zima-na-polugore-2026-12-19-image-festival-
 image: "/place-images/event-rozhdestvo-na-polugore-2027-01-07-image-rozhdestvo-na-polugore-c19ab29df8.webp"
 mapThumbnail: "/place-map-thumbnails/event-rozhdestvo-na-polugore-2027-01-07-map-thumbnail-rozhdestvo-na-polugore-c19ab29df8.webp"
 addedDate: "2027-01-01"
+interests: ["kids"]
 ---
 
-7 января на Полугоре пройдёт рождественский праздник. Время начала и подробную программу организаторы ещё не сообщили.
+7 января на Полугоре гостей встретят Дед Мороз и Снегурочка. У Чайного домика будут угощать чаем и баранками. Время начала пока не объявлено.
